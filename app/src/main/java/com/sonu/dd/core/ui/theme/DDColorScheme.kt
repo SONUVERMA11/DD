@@ -18,12 +18,33 @@ data class DDColorScheme(
     val textTertiary: Color,
     val accent: Color,
     val accentVariant: Color,
+    /** A second brand hue used in gradients and highlights. */
+    val accentSecondary: Color,
     val onAccent: Color,
     val success: Color,
     val warning: Color,
     val cardBorder: Color,
-    val isDark: Boolean
-)
+    /** Thin line between rows inside a grouped list. */
+    val separator: Color,
+    /** Cards that sit on top of other surfaces (sheets, popovers). */
+    val surfaceElevated: Color,
+    val isDark: Boolean,
+) {
+    val background get() = materialScheme.background
+    val surface get() = materialScheme.surface
+    val surfaceVariant get() = materialScheme.surfaceVariant
+    val onBackground get() = materialScheme.onBackground
+    val onSurface get() = materialScheme.onSurface
+    val error get() = materialScheme.error
+
+    /** Translucent surface for floating bars; reads as frosted glass over content. */
+    val glass: Color get() = surface.copy(alpha = if (isDark) 0.82f else 0.9f)
+
+    /** Soft fill behind icons or chips (accent at low alpha). */
+    val accentSoft: Color get() = accent.copy(alpha = if (isDark) 0.16f else 0.12f)
+
+    val accentGradient: List<Color> get() = listOf(accent, accentSecondary)
+}
 
 val LocalDDColors = staticCompositionLocalOf<DDColorScheme> {
     error("No DDColorScheme provided")
@@ -33,11 +54,11 @@ val LocalDDColors = staticCompositionLocalOf<DDColorScheme> {
 // Theme enum
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 enum class DDTheme(val displayName: String) {
-    MIDNIGHT_DARK("Midnight Dark"),
-    CONTRAST_DARK("Contrast Dark"),
-    SOFT_LIGHT("Soft Light"),
-    WARM_SEPIA("Warm Sepia"),
-    FOREST_GREEN("Forest Green");
+    MIDNIGHT_DARK("Midnight"),
+    CONTRAST_DARK("Pure Black"),
+    SOFT_LIGHT("Light"),
+    WARM_SEPIA("Sepia"),
+    FOREST_GREEN("Forest");
 
     companion object {
         fun fromOrdinal(ordinal: Int): DDTheme =
@@ -49,140 +70,77 @@ enum class DDTheme(val displayName: String) {
 // Color scheme builders
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-fun midnightDarkScheme(): DDColorScheme = DDColorScheme(
+private fun darkScheme(
+    background: Color, surface: Color, surfaceVariant: Color, surfaceElevated: Color,
+    accent: Color, accentVariant: Color, accentSecondary: Color, onAccent: Color,
+    text: Color, textSecondary: Color, textTertiary: Color,
+    error: Color, success: Color, warning: Color, outline: Color, cardBorder: Color, separator: Color,
+    onError: Color = Color.White,
+) = DDColorScheme(
     materialScheme = darkColorScheme(
-        primary = MidnightColors.Accent,
-        onPrimary = MidnightColors.OnAccent,
-        primaryContainer = MidnightColors.AccentVariant,
-        secondary = MidnightColors.TextSecondary,
-        background = MidnightColors.Background,
-        onBackground = MidnightColors.Text,
-        surface = MidnightColors.Surface,
-        onSurface = MidnightColors.Text,
-        surfaceVariant = MidnightColors.SurfaceVariant,
-        onSurfaceVariant = MidnightColors.TextSecondary,
-        outline = MidnightColors.Outline,
-        error = MidnightColors.Error,
-        onError = Color.White
+        primary = accent, onPrimary = onAccent, primaryContainer = accentVariant, onPrimaryContainer = onAccent,
+        secondary = accentSecondary, onSecondary = onAccent, tertiary = success,
+        background = background, onBackground = text,
+        surface = surface, onSurface = text,
+        surfaceVariant = surfaceVariant, onSurfaceVariant = textSecondary,
+        surfaceContainer = surface, surfaceContainerHigh = surfaceVariant, surfaceContainerHighest = surfaceVariant,
+        surfaceContainerLow = surface, surfaceContainerLowest = background,
+        outline = outline, outlineVariant = separator,
+        error = error, onError = onError,
     ),
-    textSecondary = MidnightColors.TextSecondary,
-    textTertiary = MidnightColors.TextTertiary,
-    accent = MidnightColors.Accent,
-    accentVariant = MidnightColors.AccentVariant,
-    onAccent = MidnightColors.OnAccent,
-    success = MidnightColors.Success,
-    warning = MidnightColors.Warning,
-    cardBorder = MidnightColors.CardBorder,
-    isDark = true
+    textSecondary = textSecondary, textTertiary = textTertiary,
+    accent = accent, accentVariant = accentVariant, accentSecondary = accentSecondary, onAccent = onAccent,
+    success = success, warning = warning, cardBorder = cardBorder, separator = separator,
+    surfaceElevated = surfaceElevated, isDark = true,
 )
 
-fun contrastDarkScheme(): DDColorScheme = DDColorScheme(
-    materialScheme = darkColorScheme(
-        primary = ContrastColors.Accent,
-        onPrimary = ContrastColors.OnAccent,
-        primaryContainer = ContrastColors.AccentVariant,
-        secondary = ContrastColors.TextSecondary,
-        background = ContrastColors.Background,
-        onBackground = ContrastColors.Text,
-        surface = ContrastColors.Surface,
-        onSurface = ContrastColors.Text,
-        surfaceVariant = ContrastColors.SurfaceVariant,
-        onSurfaceVariant = ContrastColors.TextSecondary,
-        outline = ContrastColors.Outline,
-        error = ContrastColors.Error,
-        onError = Color.Black
-    ),
-    textSecondary = ContrastColors.TextSecondary,
-    textTertiary = ContrastColors.TextTertiary,
-    accent = ContrastColors.Accent,
-    accentVariant = ContrastColors.AccentVariant,
-    onAccent = ContrastColors.OnAccent,
-    success = ContrastColors.Success,
-    warning = ContrastColors.Warning,
-    cardBorder = ContrastColors.CardBorder,
-    isDark = true
-)
+fun midnightDarkScheme(): DDColorScheme = with(MidnightColors) {
+    darkScheme(
+        Background, Surface, SurfaceVariant, SurfaceElevated, Accent, AccentVariant, AccentSecondary, OnAccent,
+        Text, TextSecondary, TextTertiary, Error, Success, Warning, Outline, CardBorder, Separator,
+    )
+}
 
-fun softLightScheme(): DDColorScheme = DDColorScheme(
-    materialScheme = lightColorScheme(
-        primary = SoftLightColors.Accent,
-        onPrimary = SoftLightColors.OnAccent,
-        primaryContainer = SoftLightColors.AccentVariant,
-        secondary = SoftLightColors.TextSecondary,
-        background = SoftLightColors.Background,
-        onBackground = SoftLightColors.Text,
-        surface = SoftLightColors.Surface,
-        onSurface = SoftLightColors.Text,
-        surfaceVariant = SoftLightColors.SurfaceVariant,
-        onSurfaceVariant = SoftLightColors.TextSecondary,
-        outline = SoftLightColors.Outline,
-        error = SoftLightColors.Error,
-        onError = Color.White
-    ),
-    textSecondary = SoftLightColors.TextSecondary,
-    textTertiary = SoftLightColors.TextTertiary,
-    accent = SoftLightColors.Accent,
-    accentVariant = SoftLightColors.AccentVariant,
-    onAccent = SoftLightColors.OnAccent,
-    success = SoftLightColors.Success,
-    warning = SoftLightColors.Warning,
-    cardBorder = SoftLightColors.CardBorder,
-    isDark = false
-)
+fun contrastDarkScheme(): DDColorScheme = with(ContrastColors) {
+    darkScheme(
+        Background, Surface, SurfaceVariant, SurfaceElevated, Accent, AccentVariant, AccentSecondary, OnAccent,
+        Text, TextSecondary, TextTertiary, Error, Success, Warning, Outline, CardBorder, Separator,
+    )
+}
 
-fun warmSepiaScheme(): DDColorScheme = DDColorScheme(
-    materialScheme = darkColorScheme(
-        primary = SepiaColors.Accent,
-        onPrimary = SepiaColors.OnAccent,
-        primaryContainer = SepiaColors.AccentVariant,
-        secondary = SepiaColors.TextSecondary,
-        background = SepiaColors.Background,
-        onBackground = SepiaColors.Text,
-        surface = SepiaColors.Surface,
-        onSurface = SepiaColors.Text,
-        surfaceVariant = SepiaColors.SurfaceVariant,
-        onSurfaceVariant = SepiaColors.TextSecondary,
-        outline = SepiaColors.Outline,
-        error = SepiaColors.Error,
-        onError = Color.White
-    ),
-    textSecondary = SepiaColors.TextSecondary,
-    textTertiary = SepiaColors.TextTertiary,
-    accent = SepiaColors.Accent,
-    accentVariant = SepiaColors.AccentVariant,
-    onAccent = SepiaColors.OnAccent,
-    success = SepiaColors.Success,
-    warning = SepiaColors.Warning,
-    cardBorder = SepiaColors.CardBorder,
-    isDark = true
-)
+fun softLightScheme(): DDColorScheme = with(SoftLightColors) {
+    DDColorScheme(
+        materialScheme = lightColorScheme(
+            primary = Accent, onPrimary = OnAccent, primaryContainer = AccentVariant, onPrimaryContainer = OnAccent,
+            secondary = AccentSecondary, onSecondary = OnAccent, tertiary = Success,
+            background = Background, onBackground = Text,
+            surface = Surface, onSurface = Text,
+            surfaceVariant = SurfaceVariant, onSurfaceVariant = TextSecondary,
+            surfaceContainer = Surface, surfaceContainerHigh = SurfaceVariant, surfaceContainerHighest = SurfaceVariant,
+            surfaceContainerLow = Surface, surfaceContainerLowest = Surface,
+            outline = Outline, outlineVariant = Separator,
+            error = Error, onError = Color.White,
+        ),
+        textSecondary = TextSecondary, textTertiary = TextTertiary,
+        accent = Accent, accentVariant = AccentVariant, accentSecondary = AccentSecondary, onAccent = OnAccent,
+        success = Success, warning = Warning, cardBorder = CardBorder, separator = Separator,
+        surfaceElevated = SurfaceElevated, isDark = false,
+    )
+}
 
-fun forestGreenScheme(): DDColorScheme = DDColorScheme(
-    materialScheme = darkColorScheme(
-        primary = ForestColors.Accent,
-        onPrimary = ForestColors.OnAccent,
-        primaryContainer = ForestColors.AccentVariant,
-        secondary = ForestColors.TextSecondary,
-        background = ForestColors.Background,
-        onBackground = ForestColors.Text,
-        surface = ForestColors.Surface,
-        onSurface = ForestColors.Text,
-        surfaceVariant = ForestColors.SurfaceVariant,
-        onSurfaceVariant = ForestColors.TextSecondary,
-        outline = ForestColors.Outline,
-        error = ForestColors.Error,
-        onError = Color.White
-    ),
-    textSecondary = ForestColors.TextSecondary,
-    textTertiary = ForestColors.TextTertiary,
-    accent = ForestColors.Accent,
-    accentVariant = ForestColors.AccentVariant,
-    onAccent = ForestColors.OnAccent,
-    success = ForestColors.Success,
-    warning = ForestColors.Warning,
-    cardBorder = ForestColors.CardBorder,
-    isDark = true
-)
+fun warmSepiaScheme(): DDColorScheme = with(SepiaColors) {
+    darkScheme(
+        Background, Surface, SurfaceVariant, SurfaceElevated, Accent, AccentVariant, AccentSecondary, OnAccent,
+        Text, TextSecondary, TextTertiary, Error, Success, Warning, Outline, CardBorder, Separator,
+    )
+}
+
+fun forestGreenScheme(): DDColorScheme = with(ForestColors) {
+    darkScheme(
+        Background, Surface, SurfaceVariant, SurfaceElevated, Accent, AccentVariant, AccentSecondary, OnAccent,
+        Text, TextSecondary, TextTertiary, Error, Success, Warning, Outline, CardBorder, Separator,
+    )
+}
 
 fun DDTheme.toColorScheme(): DDColorScheme = when (this) {
     DDTheme.MIDNIGHT_DARK -> midnightDarkScheme()

@@ -4,6 +4,10 @@ import kotlinx.serialization.Serializable
 
 /**
  * Unified torrent search result from all sources.
+ *
+ * [magnetUri] may be empty for sources that only expose the magnet on a detail page;
+ * in that case [detailUrl] is set and the magnet is resolved lazily when the user taps
+ * the result, which keeps search itself fast.
  */
 @Serializable
 data class TorrentResult(
@@ -19,39 +23,79 @@ data class TorrentResult(
     val category: TorrentCategory = TorrentCategory.OTHER,
     val uploadDate: String = "",
     val thumbnailUrl: String? = null,
-)
+    val detailUrl: String? = null,
+    /** Every index that returned this same torrent (filled in when duplicates are merged). */
+    val foundOn: List<String> = emptyList(),
+    /** Original tracker reported by meta-indexes such as Knaben / Torznab. */
+    val origin: String = "",
+) {
+    val dedupKey: String get() = infoHash.ifBlank { "${source.name}:${name.lowercase()}" }
+}
 
+/**
+ * Every built-in index. Dead or Cloudflare-walled sites were removed in v2; the
+ * Knaben meta-index and user-supplied Torznab (Jackett / Prowlarr) endpoints cover
+ * hundreds of additional trackers.
+ */
 @Serializable
-enum class TorrentSource(val displayName: String) {
-    YTS("YTS"),
-    X1337("1337x"),
-    TPB("TPB"),
-    EZTV("EZTV"),
-    NYAA("Nyaa"),
-    ACADEMIC("Academic"),
-    TORRENT_GALAXY("TorrentGalaxy"),
-    LIME_TORRENTS("LimeTorrents"),
-    SOLID_TORRENTS("SolidTorrents"),
-    BITSEARCH("Bitsearch"),
-    KNABEN("Knaben"),
-    BTDIGG("BTDigg"),
-    TORRENTZ2("Torrentz2"),
-    GLOTORRENTS("GloTorrents"),
-    MAGNETDL("MagnetDL"),
-    TORRENT_PROJECT("TorrentProject");
+enum class TorrentSource(
+    val displayName: String,
+    val description: String,
+    val defaultEnabled: Boolean = true,
+) {
+    KNABEN("Knaben", "Meta-index of 30+ trackers (TPB, 1337x, Nyaa, EZTV, RARBG…)"),
+    TPB("The Pirate Bay", "apibay JSON API — everything"),
+    YTS("YTS", "HD movies with posters"),
+    TORRENTS_CSV("Torrents-CSV", "Open DHT-scraped database"),
+    BITSEARCH("Bitsearch", "DHT search engine"),
+    THE_RARBG("TheRARBG", "RARBG successor — movies, TV, games"),
+    LIME_TORRENTS("LimeTorrents", "General torrents"),
+    NYAA("Nyaa", "Anime, manga, J-music"),
+    EZTV("EZTV", "TV episodes"),
+    X1337("1337x", "General (often behind Cloudflare)"),
+    INTERNET_ARCHIVE("Internet Archive", "Free & public-domain books, films, music, software"),
+    TORZNAB("Torznab", "Your Jackett / Prowlarr — 500+ indexers", defaultEnabled = true);
+
+    companion object {
+        fun parse(name: String): TorrentSource =
+            entries.firstOrNull { it.name == name } ?: KNABEN
+    }
 }
 
 @Serializable
 enum class TorrentCategory(val displayName: String, val emoji: String) {
     MOVIES("Movies", "🎬"),
+    TV("TV", "📺"),
+    ANIME("Anime", "🎌"),
     MUSIC("Music", "🎵"),
     BOOKS("Books", "📚"),
-    SOFTWARE("Software", "🖥️"),
     GAMES("Games", "🎮"),
+    SOFTWARE("Apps", "🖥️"),
     DOCUMENTS("Docs", "📄"),
-    ANIME("Anime", "🎌"),
-    TV("TV Shows", "📺"),
     OTHER("Other", "📦");
+
+    companion object {
+        fun parse(name: String): TorrentCategory =
+            entries.firstOrNull { it.name == name } ?: OTHER
+
+        /** Best-effort mapping of free-form category labels used by indexes. */
+        fun fromLabel(label: String?): TorrentCategory {
+            val l = label?.lowercase().orEmpty()
+            return when {
+                l.isBlank() -> OTHER
+                "anime" in l -> ANIME
+                "tv" in l || "series" in l || "episode" in l -> TV
+                "movie" in l || "film" in l || "video" in l -> MOVIES
+                "music" in l || "audio" in l || "lossless" in l || "mp3" in l || "flac" in l -> MUSIC
+                "book" in l || "comic" in l || "manga" in l || "audiobook" in l -> BOOKS
+                "game" in l -> GAMES
+                "app" in l || "software" in l || "pc" in l || "unix" in l || "linux" in l ||
+                    "windows" in l || "mac" in l || "android" in l -> SOFTWARE
+                "doc" in l || "texts" in l -> DOCUMENTS
+                else -> OTHER
+            }
+        }
+    }
 }
 
 /**
@@ -89,11 +133,16 @@ data class DownloadState(
     val filePath: String = "",
     val selectedFormat: String = "original",
     val addedTimestamp: Long = System.currentTimeMillis(),
+    val sequential: Boolean = false,
+    val connections: Int = 0,
+    val error: String? = null,
+    val files: List<String> = emptyList(),
 )
 
 enum class DownloadStatus {
     QUEUED,
     METADATA,
+    CHECKING,
     DOWNLOADING,
     PAUSED,
     SEEDING,
@@ -102,12 +151,16 @@ enum class DownloadStatus {
     FAILED;
 
     val isActive: Boolean
-        get() = this == DOWNLOADING || this == METADATA || this == SEEDING
+        get() = this == DOWNLOADING || this == METADATA || this == CHECKING || this == QUEUED
+
+    val isFinished: Boolean
+        get() = this == COMPLETED || this == SEEDING
 
     val displayName: String
         get() = when (this) {
             QUEUED -> "Queued"
-            METADATA -> "Fetching metadata…"
+            METADATA -> "Finding peers…"
+            CHECKING -> "Checking files…"
             DOWNLOADING -> "Downloading"
             PAUSED -> "Paused"
             SEEDING -> "Seeding"
@@ -115,6 +168,10 @@ enum class DownloadStatus {
             COMPLETED -> "Completed"
             FAILED -> "Failed"
         }
+
+    companion object {
+        fun parse(name: String): DownloadStatus = entries.firstOrNull { it.name == name } ?: QUEUED
+    }
 }
 
 /**

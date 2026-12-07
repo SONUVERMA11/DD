@@ -14,8 +14,16 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import com.sonu.dd.BuildConfig
+import com.sonu.dd.core.network.DynamicProxySelector
+import com.sonu.dd.core.network.NetworkConfig
+import com.sonu.dd.core.network.SmartDns
+import okhttp3.Cache
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import java.io.File
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -61,14 +69,34 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient {
-        return OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .addInterceptor(HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
-            })
+    fun provideOkHttpClient(@ApplicationContext context: Context): OkHttpClient {
+        val bootstrap = OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .build()
+        return bootstrap.newBuilder()
+            .dns(SmartDns(bootstrap))
+            .proxySelector(DynamicProxySelector())
+            .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+            .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 8 })
+            .cache(Cache(File(context.cacheDir, "http"), 20L * 1024 * 1024))
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val builder = req.newBuilder()
+                if (req.header("User-Agent") == null) builder.header("User-Agent", NetworkConfig.USER_AGENT)
+                if (req.header("Accept-Language") == null) builder.header("Accept-Language", "en-US,en;q=0.9")
+                chain.proceed(builder.build())
+            }
+            .apply {
+                if (BuildConfig.DEBUG) addInterceptor(HttpLoggingInterceptor().apply {
+                    level = HttpLoggingInterceptor.Level.BASIC
+                })
+            }
             .followRedirects(true)
             .followSslRedirects(true)
             .build()

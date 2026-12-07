@@ -1,364 +1,376 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DD – Deep Downloader | Download Smarter, Deeper</title>
-    <meta name="description" content="DD is a powerful Android download client with 10 torrent search engines, a custom speedometer, 5 beautiful themes, and military-grade privacy. Download smarter, deeper.">
-    <meta name="keywords" content="DD, Deep Downloader, Android, torrent, download manager, search aggregator">
-    <meta name="author" content="Sonu Verma">
-    <meta property="og:title" content="DD – Deep Downloader">
-    <meta property="og:description" content="Download Smarter, Deeper. 10 search engines. 5 themes. One powerful app.">
-    <meta property="og:image" content="assets/app-icon.png">
-    <meta property="og:type" content="website">
-    <link rel="icon" href="assets/app-icon.png" type="image/png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DD – Deep Downloader · Every torrent index, one search</title>
+  <meta name="description" content="DD is a free, open-source Android torrent client that searches 12 public indexes and your Jackett / Prowlarr server at once, then downloads with a tuned libtorrent engine. No ads, no accounts, no servers." />
+  <meta name="theme-color" content="#0B0D14" />
+  <meta property="og:title" content="DD – Deep Downloader" />
+  <meta property="og:description" content="Every index. One search. A fast, free torrent client for Android." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/app-icon.png" />
+  <link rel="icon" type="image/png" href="assets/app-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Reveal-on-scroll lives inline so the page never stays blank if script.js fails to load.
+    document.documentElement.classList.add('js');
+    // Anything whose top is above the bottom of the viewport is shown, so a jump (anchor, End key)
+    // never leaves blank sections behind it.
+    document.addEventListener('DOMContentLoaded', () => {
+      let pending = [...document.querySelectorAll('.reveal')];
+      let ticking = false;
+      const check = () => {
+        ticking = false;
+        const limit = innerHeight * 0.92;
+        pending = pending.filter(el => {
+          if (el.getBoundingClientRect().top < limit) { el.classList.add('in'); return false; }
+          return true;
+        });
+        if (!pending.length) removeEventListener('scroll', onScroll);
+      };
+      const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(check); } };
+      addEventListener('scroll', onScroll, { passive: true });
+      addEventListener('resize', onScroll);
+      check();
+    });
+  </script>
 </head>
 <body>
-    <!-- Animated Background Particles -->
-    <canvas id="particles-canvas"></canvas>
+  <div class="bg-wash" aria-hidden="true"></div>
 
-    <!-- Navigation -->
-    <nav id="navbar">
-        <div class="nav-container">
-            <a href="#" class="nav-logo">
-                <span class="logo-dd">DD</span>
-                <span class="logo-separator">|</span>
-                <span class="logo-text">Deep Downloader</span>
-            </a>
-            <div class="nav-links">
-                <a href="#features">Features</a>
-                <a href="#sources">Sources</a>
-                <a href="#themes">Themes</a>
-                <a href="#architecture">Tech</a>
-                <a href="#download" class="nav-cta">Download APK</a>
-            </div>
-            <button class="nav-hamburger" id="hamburger" aria-label="Menu">
-                <span></span><span></span><span></span>
-            </button>
-        </div>
-    </nav>
-
-    <!-- Mobile Menu -->
-    <div class="mobile-menu" id="mobileMenu">
-        <a href="#features" class="mobile-link">Features</a>
-        <a href="#sources" class="mobile-link">Sources</a>
-        <a href="#themes" class="mobile-link">Themes</a>
-        <a href="#architecture" class="mobile-link">Tech</a>
-        <a href="#download" class="mobile-link cta">Download APK</a>
+  <!-- ─────────── Nav ─────────── -->
+  <header class="nav" id="top">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="DD home">
+        <span class="mark">DD<span class="mark-arrow">↓</span></span>
+        <span class="brand-text">Deep Downloader</span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="#features">Features</a>
+        <a href="#indexes">Indexes</a>
+        <a href="#engine">Engine</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-gh" href="https://github.com/SONUVERMA11/DD" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a class="btn btn-sm btn-primary nav-cta" href="https://github.com/SONUVERMA11/DD/releases/latest" data-download>Download APK</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
+  </header>
 
-    <!-- Hero Section -->
-    <section id="hero">
-        <div class="hero-content">
-            <div class="hero-badge">
-                <span class="badge-dot"></span>
-                <span>Version 1.0 • Open Source</span>
-            </div>
-            <h1 class="hero-title">
-                <span class="title-accent">DD</span>
-                <span class="title-dash">—</span>
-                <span class="title-sub">Deep Downloader</span>
-            </h1>
-            <p class="hero-tagline">Download Smarter, Deeper.</p>
-            <p class="hero-description">
-                A powerful Android torrent search & download client featuring 10 aggregated search engines,
-                a real-time speedometer, 5 stunning themes, and privacy-first design.
-            </p>
-            <div class="hero-actions">
-                <a href="https://github.com/SONUVERMA11/DD/releases/latest" target="_blank" class="btn btn-primary">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Download APK
-                </a>
-                <a href="https://github.com/SONUVERMA11/DD" target="_blank" class="btn btn-secondary">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                    View Source
-                </a>
-            </div>
-            <div class="hero-stats">
-                <div class="stat">
-                    <span class="stat-number" data-count="10">0</span>
-                    <span class="stat-label">Search Engines</span>
-                </div>
-                <div class="stat-divider"></div>
-                <div class="stat">
-                    <span class="stat-number" data-count="5">0</span>
-                    <span class="stat-label">Themes</span>
-                </div>
-                <div class="stat-divider"></div>
-                <div class="stat">
-                    <span class="stat-number" data-count="33">0</span>
-                    <span class="stat-label">Kotlin Files</span>
-                </div>
-                <div class="stat-divider"></div>
-                <div class="stat">
-                    <span class="stat-number">100<span class="stat-unit">%</span></span>
-                    <span class="stat-label">Kotlin</span>
-                </div>
-            </div>
+  <main>
+    <!-- ─────────── Hero ─────────── -->
+    <section class="hero container">
+      <div class="hero-copy reveal">
+        <div class="eyebrow"><span class="dot"></span> Version <span data-version>2.0</span> · Android 8.0+ · Free &amp; open source</div>
+        <h1>Every index.<br /><span class="grad">One search.</span></h1>
+        <p class="lead">DD searches 12 public torrent indexes and your own Jackett or Prowlarr server at the same time, merges the duplicates, ranks by real seeders, and downloads with a tuned libtorrent engine that keeps going when the screen is off.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/SONUVERMA11/DD/releases/latest" data-download>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            Download APK
+            <span class="btn-meta" data-size></span>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/SONUVERMA11/DD" target="_blank" rel="noopener">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.35.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 015.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.51 11.51 0 0023.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+            View source
+          </a>
         </div>
-        <div class="hero-visual">
-            <div class="phone-mockup phone-1">
-                <img src="assets/search-mockup.png" alt="DD Search Screen" loading="lazy">
+        <ul class="hero-points">
+          <li>No ads, no accounts, no tracking</li>
+          <li>Opens magnet links and .torrent files</li>
+          <li>Runs on free tools only: nothing to pay, ever</li>
+        </ul>
+      </div>
+
+      <!-- CSS phone: search results -->
+      <div class="hero-phone reveal delay-1">
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="screen">
+            <div class="s-top">
+              <span class="s-back">‹</span>
+              <div>
+                <div class="s-title">ubuntu</div>
+                <div class="s-sub">38 results · 11 of 12 indexes answered</div>
+              </div>
             </div>
-            <div class="phone-mockup phone-2">
-                <img src="assets/downloads-mockup.png" alt="DD Downloads Screen" loading="lazy">
+            <div class="s-progress"><span></span></div>
+            <div class="s-chips">
+              <span class="chip ok">Knaben · 14</span><span class="chip ok">TPB · 9</span><span class="chip run">YTS</span><span class="chip ok">Bitsearch · 7</span><span class="chip ok">IA · 3</span>
             </div>
-            <div class="hero-glow"></div>
+            <div class="s-filters"><span class="pill on">Seeds 5+</span><span class="pill">Apps</span><span class="pill">Other</span><span class="pill">x64</span></div>
+            <div class="card">
+              <div class="tile blue">▣</div>
+              <div class="card-body">
+                <div class="card-name">ubuntu-24.04.1-desktop-amd64.iso</div>
+                <div class="card-pills"><span class="p">5.8 GB</span><span class="p green">↑ 2 341</span><span class="p dim">↓ 112</span><span class="p accent">x64</span></div>
+                <div class="card-src">Knaben · TPB · Bitsearch +2 · 2024-08-29</div>
+              </div>
+              <div class="dl">↓</div>
+            </div>
+            <div class="card">
+              <div class="tile blue">▣</div>
+              <div class="card-body">
+                <div class="card-name">Ubuntu 22.04.4 LTS Server amd64</div>
+                <div class="card-pills"><span class="p">2.0 GB</span><span class="p green">↑ 1 205</span><span class="p dim">↓ 48</span></div>
+                <div class="card-src">TPB · Torrents-CSV · 2024-02-22</div>
+              </div>
+              <div class="dl">↓</div>
+            </div>
+            <div class="card">
+              <div class="tile orange">▤</div>
+              <div class="card-body">
+                <div class="card-name">The Official Ubuntu Book (9th edition)</div>
+                <div class="card-pills"><span class="p">38 MB</span><span class="p amber">↑ 7</span><span class="p dim">↓ 1</span><span class="p accent">epub</span></div>
+                <div class="card-src">Internet Archive · 2016-07-11</div>
+              </div>
+              <div class="dl">↓</div>
+            </div>
+            <div class="card faded">
+              <div class="tile gray">▦</div>
+              <div class="card-body">
+                <div class="card-name">ubuntu-mate-24.04-desktop-amd64.iso</div>
+                <div class="card-pills"><span class="p">3.9 GB</span><span class="p green">↑ 512</span><span class="p dim">↓ 30</span></div>
+                <div class="card-src">Knaben · LimeTorrents</div>
+              </div>
+              <div class="dl">↓</div>
+            </div>
+          </div>
         </div>
+        <div class="phone-glow"></div>
+      </div>
     </section>
 
-    <!-- Features Section -->
-    <section id="features">
-        <div class="section-container">
-            <div class="section-header">
-                <span class="section-badge">FEATURES</span>
-                <h2>Everything you need in one app</h2>
-                <p>DD combines the power of 10 search engines with a beautiful, privacy-focused download experience.</p>
-            </div>
-            <div class="features-grid">
-                <div class="feature-card featured">
-                    <div class="feature-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    </div>
-                    <h3>10 Search Engines</h3>
-                    <p>Aggregates results from YTS, 1337x, TPB, EZTV, Nyaa, Academic Torrents, TorrentGalaxy, LimeTorrents, SolidTorrents, and Bitsearch — all in parallel.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-                    </div>
-                    <h3>Real-time Speedometer</h3>
-                    <p>Custom Canvas-drawn gauge with animated needle, gradient arcs, and live speed tracking. See your throughput at a glance.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-                    </div>
-                    <h3>5 Stunning Themes</h3>
-                    <p>Midnight Dark, Contrast Dark, Soft Light, Warm Sepia, and Forest Green — all with smooth 300ms animated transitions.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                    </div>
-                    <h3>Privacy First</h3>
-                    <p>Incognito mode, anonymous DHT, app lock with biometrics, and VPN reminder. Your downloads stay private.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                    </div>
-                    <h3>Smart Convert</h3>
-                    <p>Auto-detect device compatibility and convert media to optimal formats. MP4, MKV, MP3, FLAC — choose your output.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                    </div>
-                    <h3>Background Service</h3>
-                    <p>Foreground service keeps downloads alive. Auto-resume on boot. Notification controls for pause, resume, and cancel.</p>
-                </div>
-            </div>
-        </div>
+    <!-- ─────────── Stats ─────────── -->
+    <section class="stats container reveal">
+      <div class="stat"><strong>12</strong><span>built-in indexes</span></div>
+      <div class="stat"><strong>500+</strong><span>more via Jackett / Prowlarr</span></div>
+      <div class="stat"><strong>~100</strong><span>extra public trackers per torrent</span></div>
+      <div class="stat"><strong>₹0</strong><span>servers, APIs, subscriptions</span></div>
     </section>
 
-    <!-- Sources Section -->
-    <section id="sources">
-        <div class="section-container">
-            <div class="section-header">
-                <span class="section-badge">SEARCH ENGINES</span>
-                <h2>10 sources. One search.</h2>
-                <p>All results deduplicated, sorted by health, and cached for 30 minutes.</p>
-            </div>
-            <div class="sources-grid">
-                <div class="source-card"><div class="source-icon">🎬</div><h4>YTS</h4><span class="source-type api">REST API</span><p>HD Movies</p></div>
-                <div class="source-card"><div class="source-icon">🔥</div><h4>1337x</h4><span class="source-type scraper">Scraper</span><p>General</p></div>
-                <div class="source-card"><div class="source-icon">🏴‍☠️</div><h4>The Pirate Bay</h4><span class="source-type api">REST API</span><p>Everything</p></div>
-                <div class="source-card"><div class="source-icon">📺</div><h4>EZTV</h4><span class="source-type scraper">Scraper</span><p>TV Shows</p></div>
-                <div class="source-card"><div class="source-icon">🌸</div><h4>Nyaa.si</h4><span class="source-type scraper">Scraper</span><p>Anime</p></div>
-                <div class="source-card"><div class="source-icon">📚</div><h4>Academic</h4><span class="source-type scraper">Scraper</span><p>Research</p></div>
-                <div class="source-card"><div class="source-icon">🌌</div><h4>TorrentGalaxy</h4><span class="source-type scraper">Scraper</span><p>General</p></div>
-                <div class="source-card"><div class="source-icon">🍋</div><h4>LimeTorrents</h4><span class="source-type scraper">Scraper</span><p>General</p></div>
-                <div class="source-card"><div class="source-icon">🔷</div><h4>SolidTorrents</h4><span class="source-type api">REST API</span><p>Multi-cat</p></div>
-                <div class="source-card"><div class="source-icon">🔍</div><h4>Bitsearch</h4><span class="source-type scraper">Scraper</span><p>Meta Search</p></div>
-            </div>
-        </div>
+    <!-- ─────────── Features ─────────── -->
+    <section class="section container" id="features">
+      <div class="section-head reveal">
+        <span class="kicker">Why DD</span>
+        <h2>Built for finding things fast, and getting them faster.</h2>
+        <p>Most mobile torrent apps bolt a web view onto a download engine. DD is a native Kotlin app that talks to every index directly and treats the download engine as the product.</p>
+      </div>
+      <div class="grid features">
+        <article class="feature reveal">
+          <div class="ftile" style="--c:#0A84FF">⌕</div>
+          <h3>One search, every index</h3>
+          <p>Knaben, The Pirate Bay, YTS, Torrents-CSV, Bitsearch, TheRARBG, LimeTorrents, Nyaa, EZTV, 1337x and the Internet Archive are queried in parallel. Results stream in as each answers.</p>
+        </article>
+        <article class="feature reveal delay-1">
+          <div class="ftile" style="--c:#BF5AF2">⧉</div>
+          <h3>Smart merging &amp; ranking</h3>
+          <p>The same torrent found on five sites becomes one result that shows every source. Ranking weighs real seeders over unconfirmed counts, so the best copy is on top.</p>
+        </article>
+        <article class="feature reveal delay-2">
+          <div class="ftile" style="--c:#30D158">⚡</div>
+          <h3>Tuned libtorrent engine</h3>
+          <p>DHT, PeX, uTP, UPnP, up to 1 000 connections, aggressive peer discovery and ~100 fresh public trackers added to every torrent. Encryption on by default.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="ftile" style="--c:#FF9F0A">▶</div>
+          <h3>Watch while it downloads</h3>
+          <p>Switch any download to “in order” and open the video right away. Finished files open in whatever player, reader or gallery you already use.</p>
+        </article>
+        <article class="feature reveal delay-1">
+          <div class="ftile" style="--c:#64D2FF">◔</div>
+          <h3>Keeps going in the background</h3>
+          <p>A foreground service with live progress notifications, auto-resume after restarts, Wi-Fi-only mode and a one-tap battery-optimisation exemption.</p>
+        </article>
+        <article class="feature reveal delay-2">
+          <div class="ftile" style="--c:#FF453A">◈</div>
+          <h3>Gets past blocks</h3>
+          <p>Encrypted DNS over HTTPS, optional SOCKS5 / HTTP proxy for both search and downloads, and an anonymous mode that hides client details from peers.</p>
+        </article>
+      </div>
     </section>
 
-    <!-- Themes Section -->
-    <section id="themes">
-        <div class="section-container">
-            <div class="section-header">
-                <span class="section-badge">THEMES</span>
-                <h2>Your app. Your aesthetic.</h2>
-                <p>5 hand-crafted color schemes with smooth animated transitions.</p>
-            </div>
-            <div class="themes-showcase">
-                <div class="theme-card active" data-theme="midnight">
-                    <div class="theme-preview" style="background: linear-gradient(135deg, #0A0E1A, #151B2E)">
-                        <div class="theme-accent" style="background: #00E5FF"></div>
-                    </div>
-                    <span>Midnight Dark</span>
-                </div>
-                <div class="theme-card" data-theme="contrast">
-                    <div class="theme-preview" style="background: linear-gradient(135deg, #000000, #1A1A1A)">
-                        <div class="theme-accent" style="background: #BB86FC"></div>
-                    </div>
-                    <span>Contrast Dark</span>
-                </div>
-                <div class="theme-card" data-theme="soft">
-                    <div class="theme-preview" style="background: linear-gradient(135deg, #F5F5F7, #EEEEF0)">
-                        <div class="theme-accent" style="background: #007AFF"></div>
-                    </div>
-                    <span>Soft Light</span>
-                </div>
-                <div class="theme-card" data-theme="sepia">
-                    <div class="theme-preview" style="background: linear-gradient(135deg, #1C1410, #2A1E15)">
-                        <div class="theme-accent" style="background: #D4A574"></div>
-                    </div>
-                    <span>Warm Sepia</span>
-                </div>
-                <div class="theme-card" data-theme="forest">
-                    <div class="theme-preview" style="background: linear-gradient(135deg, #0A1A0F, #152B1B)">
-                        <div class="theme-accent" style="background: #4CAF50"></div>
-                    </div>
-                    <span>Forest Green</span>
-                </div>
-            </div>
+    <!-- ─────────── Indexes ─────────── -->
+    <section class="section container" id="indexes">
+      <div class="split">
+        <div class="reveal">
+          <span class="kicker">Indexes</span>
+          <h2>Twelve sources out of the box. Hundreds more if you want them.</h2>
+          <p>Each index can be switched off individually. Add a Jackett or Prowlarr Torznab feed and DD searches everything that server knows about, right next to the built-in results.</p>
+          <ul class="index-list">
+            <li><b>Knaben</b> meta-index of 30+ trackers</li>
+            <li><b>The Pirate Bay</b> apibay JSON</li>
+            <li><b>YTS</b> HD movies with posters</li>
+            <li><b>Torrents-CSV</b> open DHT database</li>
+            <li><b>Bitsearch</b> DHT search engine</li>
+            <li><b>TheRARBG</b> movies, TV, games</li>
+            <li><b>LimeTorrents</b> general</li>
+            <li><b>Nyaa</b> anime, manga, J-music</li>
+            <li><b>EZTV</b> TV episodes</li>
+            <li><b>1337x</b> general</li>
+            <li><b>Internet Archive</b> public-domain books, films, music</li>
+            <li><b>Torznab</b> your Jackett / Prowlarr, 500+ indexers</li>
+          </ul>
         </div>
+        <!-- CSS phone: downloads -->
+        <div class="reveal delay-1 phone-wrap">
+          <div class="phone small">
+            <div class="phone-notch"></div>
+            <div class="screen">
+              <div class="s-large">Downloads<small>2 active · 318 DHT nodes</small></div>
+              <div class="hero-card">
+                <div class="hc-row"><div><div class="hc-label">DOWNLOAD SPEED</div><div class="hc-speed">11.4<small>MB/s</small></div></div><div class="hc-pills"><span class="p green">↑ 820 KB/s</span><span class="p">peak 14.2 MB/s</span></div></div>
+                <svg class="graph" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true">
+                  <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0A84FF" stop-opacity=".45"/><stop offset="1" stop-color="#0A84FF" stop-opacity="0"/></linearGradient></defs>
+                  <path d="M0 62 C30 60 40 48 60 44 S90 50 110 38 S150 20 170 24 S200 36 230 18 S270 10 300 14 L300 70 L0 70Z" fill="url(#g)"/>
+                  <path d="M0 62 C30 60 40 48 60 44 S90 50 110 38 S150 20 170 24 S200 36 230 18 S270 10 300 14" fill="none" stroke="#0A84FF" stroke-width="2.5" stroke-linecap="round"/>
+                  <circle cx="300" cy="14" r="4" fill="#0A84FF"/>
+                </svg>
+              </div>
+              <div class="s-label">ACTIVE · 2</div>
+              <div class="card dcard">
+                <div class="ring" style="--p:68"><span>68</span></div>
+                <div class="card-body">
+                  <div class="card-name">Big Buck Bunny (2008) 4K</div>
+                  <div class="card-pills"><span class="p accent">Downloading</span><span class="p dim">In order</span><span class="t">8.1 MB/s · 1 min left</span></div>
+                  <div class="card-src">2.3 GB of 3.4 GB · 48 seeds · 61 peers</div>
+                </div>
+                <div class="dl dim">❙❙</div>
+              </div>
+              <div class="card dcard">
+                <div class="ring purple" style="--p:12"><span>12</span></div>
+                <div class="card-body">
+                  <div class="card-name">ubuntu-24.04.1-desktop-amd64.iso</div>
+                  <div class="card-pills"><span class="p purple">Downloading</span><span class="t">3.3 MB/s · 24 min left</span></div>
+                  <div class="card-src">712 MB of 5.8 GB · 2 341 seeds</div>
+                </div>
+                <div class="dl dim">❙❙</div>
+              </div>
+              <div class="s-label">COMPLETED · 1</div>
+              <div class="card dcard faded">
+                <div class="ring green done"><span>✓</span></div>
+                <div class="card-body"><div class="card-name">Blender Open Movie – Sprite Fright</div><div class="card-pills"><span class="p green">Completed</span></div><div class="card-src">1.1 GB</div></div>
+                <div class="dl green">↗</div>
+              </div>
+              <div class="tabbar"><span>Search</span><span class="on">Downloads</span><span>Library</span><span>Settings</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Architecture Section -->
-    <section id="architecture">
-        <div class="section-container">
-            <div class="section-header">
-                <span class="section-badge">ARCHITECTURE</span>
-                <h2>Built to last</h2>
-                <p>Production-grade Android engineering with modern best practices.</p>
-            </div>
-            <div class="arch-grid">
-                <div class="arch-card">
-                    <div class="arch-header">
-                        <span class="arch-label">Pattern</span>
-                        <h3>MVVM + Clean Architecture</h3>
-                    </div>
-                    <p>ViewModels with StateFlow, Repository pattern, DataStore for preferences, Room for caching.</p>
-                </div>
-                <div class="arch-card">
-                    <div class="arch-header">
-                        <span class="arch-label">UI</span>
-                        <h3>Jetpack Compose</h3>
-                    </div>
-                    <p>100% declarative UI with custom Canvas drawings, animated transitions, and Material 3 components.</p>
-                </div>
-                <div class="arch-card">
-                    <div class="arch-header">
-                        <span class="arch-label">DI</span>
-                        <h3>Hilt</h3>
-                    </div>
-                    <p>Compile-time dependency injection. Singletons for network clients, DAOs, and preferences.</p>
-                </div>
-                <div class="arch-card">
-                    <div class="arch-header">
-                        <span class="arch-label">Network</span>
-                        <h3>OkHttp + Jsoup + Retrofit</h3>
-                    </div>
-                    <p>REST APIs via Retrofit, HTML scraping via Jsoup, with coroutine-based parallel execution.</p>
-                </div>
-                <div class="arch-card">
-                    <div class="arch-header">
-                        <span class="arch-label">Storage</span>
-                        <h3>Room + DataStore</h3>
-                    </div>
-                    <p>Room for search cache, download history, and library. DataStore for 50+ user preferences.</p>
-                </div>
-                <div class="arch-card">
-                    <div class="arch-header">
-                        <span class="arch-label">CI/CD</span>
-                        <h3>GitHub Actions</h3>
-                    </div>
-                    <p>Automated cloud builds on every push. Debug + Release APKs generated and uploaded as artifacts.</p>
-                </div>
-            </div>
-            <div class="tech-stack">
-                <span class="tech-tag">Kotlin</span>
-                <span class="tech-tag">Compose</span>
-                <span class="tech-tag">Hilt</span>
-                <span class="tech-tag">Room</span>
-                <span class="tech-tag">Retrofit</span>
-                <span class="tech-tag">OkHttp</span>
-                <span class="tech-tag">Jsoup</span>
-                <span class="tech-tag">DataStore</span>
-                <span class="tech-tag">WorkManager</span>
-                <span class="tech-tag">Coil</span>
-                <span class="tech-tag">Material 3</span>
-                <span class="tech-tag">Coroutines</span>
-                <span class="tech-tag">StateFlow</span>
-                <span class="tech-tag">Navigation</span>
-                <span class="tech-tag">Canvas API</span>
-            </div>
-        </div>
+    <!-- ─────────── Engine ─────────── -->
+    <section class="section container" id="engine">
+      <div class="section-head reveal">
+        <span class="kicker">Engine</span>
+        <h2>What “fast” actually means here.</h2>
+        <p>Speed on BitTorrent is about finding peers quickly and keeping them busy. DD's engine settings are tuned for a phone on Wi-Fi or 5G, not a seedbox.</p>
+      </div>
+      <div class="grid engine">
+        <div class="ecard reveal"><strong>Peer discovery</strong><p>DHT, local peer discovery, peer exchange and ~100 public trackers announced in parallel. A “Find peers” button re-announces everywhere on demand.</p></div>
+        <div class="ecard reveal delay-1"><strong>Connection budget</strong><p>Up to 1 000 connections, 250 new connections per second, 24 unchoke slots and a torrent connect boost so the first minute isn't wasted.</p></div>
+        <div class="ecard reveal delay-2"><strong>Buffers &amp; disk</strong><p>3 MiB send buffers, 32 MiB queued disk writes, strict end-game mode and fast timeouts on dead peers so stragglers don't stall the last 2 %.</p></div>
+        <div class="ecard reveal"><strong>Transport</strong><p>TCP preferred, uTP available, IP overhead not counted against your limits, protocol encryption enabled for incoming and outgoing peers.</p></div>
+        <div class="ecard reveal delay-1"><strong>Clear errors</strong><p>Every failure is translated into a sentence a person can act on: blocked index, storage full, dead magnet, timed-out tracker. Never just “null”.</p></div>
+        <div class="ecard reveal delay-2"><strong>Light on the UI</strong><p>Metadata is read once per torrent and cached; the Downloads screen redraws one small graph a second, so a long queue stays smooth.</p></div>
+      </div>
     </section>
 
-    <!-- Download Section -->
-    <section id="download">
-        <div class="section-container">
-            <div class="download-card">
-                <img src="assets/app-icon.png" alt="DD App Icon" class="download-icon">
-                <h2>Ready to download smarter?</h2>
-                <p>Get DD — Deep Downloader for Android. Free, open source, no ads.</p>
-                <div class="download-specs">
-                    <div class="spec"><span class="spec-label">Platform</span><span class="spec-value">Android 8.0+</span></div>
-                    <div class="spec"><span class="spec-label">Size</span><span class="spec-value">~25 MB</span></div>
-                    <div class="spec"><span class="spec-label">Language</span><span class="spec-value">100% Kotlin</span></div>
-                    <div class="spec"><span class="spec-label">License</span><span class="spec-value">Open Source</span></div>
-                </div>
-                <div class="download-buttons">
-                    <a href="https://github.com/SONUVERMA11/DD/releases/latest" target="_blank" class="btn btn-primary btn-large">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Download Latest APK
-                    </a>
-                    <a href="https://github.com/SONUVERMA11/DD" target="_blank" class="btn btn-secondary btn-large">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                        View on GitHub
-                    </a>
-                </div>
-            </div>
+    <!-- ─────────── Install ─────────── -->
+    <section class="section container" id="install">
+      <div class="section-head reveal">
+        <span class="kicker">Install</span>
+        <h2>Three taps. No store needed.</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal"><span class="num">1</span><div><h3>Download the APK</h3><p>Grab <code>app-release.apk</code> from the latest release. If no release is published yet, open the <a href="https://github.com/SONUVERMA11/DD/actions/workflows/build.yml" target="_blank" rel="noopener">latest build</a> and download the <code>dd-debug-apk</code> artifact.</p></div></li>
+        <li class="reveal delay-1"><span class="num">2</span><div><h3>Allow the install</h3><p>Android asks once to allow installs from your browser or file manager. Tap Settings → allow from this source → back.</p></div></li>
+        <li class="reveal delay-2"><span class="num">3</span><div><h3>Open DD and search</h3><p>Allow notifications so you can watch progress from the shade. In Settings, tap “Run in background without limits” so Android never pauses a download.</p></div></li>
+      </ol>
+      <div class="build reveal">
+        <div>
+          <h3>Build it yourself</h3>
+          <p>Kotlin 2.1, Jetpack Compose, Hilt, Room and libtorrent4j. Any machine with JDK 17 builds it; GitHub Actions builds every push for free.</p>
         </div>
+        <pre><code>git clone https://github.com/SONUVERMA11/DD.git
+cd DD
+./gradlew assembleDebug</code><button class="copy" data-copy="git clone https://github.com/SONUVERMA11/DD.git&#10;cd DD&#10;./gradlew assembleDebug" aria-label="Copy">Copy</button></pre>
+      </div>
     </section>
 
-    <!-- Footer -->
-    <footer>
-        <div class="footer-container">
-            <div class="footer-brand">
-                <span class="footer-logo">DD</span>
-                <p>Download Smarter, Deeper.</p>
-            </div>
-            <div class="footer-links">
-                <div class="footer-col">
-                    <h5>Product</h5>
-                    <a href="#features">Features</a>
-                    <a href="#sources">Sources</a>
-                    <a href="#download">Download</a>
-                </div>
-                <div class="footer-col">
-                    <h5>Developer</h5>
-                    <a href="https://github.com/SONUVERMA11" target="_blank">GitHub</a>
-                    <a href="#architecture">Architecture</a>
-                    <a href="https://github.com/SONUVERMA11/DD/blob/main/WALKTHROUGH.md" target="_blank">Docs</a>
-                </div>
-            </div>
-            <div class="footer-bottom">
-                <p>Made with ❤️ by <strong>Sonu Verma</strong></p>
-                <p class="footer-copy">© 2024-2026 DD — Deep Downloader. All rights reserved.</p>
-            </div>
-        </div>
-    </footer>
+    <!-- ─────────── FAQ ─────────── -->
+    <section class="section container narrow" id="faq">
+      <div class="section-head reveal">
+        <span class="kicker">FAQ</span>
+        <h2>Questions people ask.</h2>
+      </div>
+      <div class="faq reveal">
+        <details open>
+          <summary>Is DD really free? What's the catch?</summary>
+          <p>There isn't one. DD talks to public indexes directly from your phone, uses the open-source libtorrent engine and is built by GitHub Actions on its free tier. There are no servers to pay for, so there's nothing to charge for. No ads, no premium tier, no analytics.</p>
+        </details>
+        <details>
+          <summary>Why isn't it on the Play Store?</summary>
+          <p>Google Play doesn't allow torrent search apps. DD is distributed as an APK from GitHub Releases, signed with the project's key so updates install over the previous version.</p>
+        </details>
+        <details>
+          <summary>An index shows “failed” or “timed out”. Is the app broken?</summary>
+          <p>No. Public indexes go down, rate-limit, or get blocked by some ISPs. DD keeps searching the others and shows you exactly which ones answered. Turning on Secure DNS or a proxy in Settings usually brings blocked ones back.</p>
+        </details>
+        <details>
+          <summary>A download is stuck at “Finding peers”.</summary>
+          <p>The torrent probably has few or no seeders. Tap it, then “Find peers” to re-announce to every tracker and the DHT. If nothing changes after a few minutes, pick a result with more seeders.</p>
+        </details>
+        <details>
+          <summary>Can I add private trackers or my own indexers?</summary>
+          <p>Yes. Run Jackett or Prowlarr anywhere (a PC, a Raspberry Pi, a free cloud VM) and paste its Torznab URL and API key in Settings → Jackett / Prowlarr. DD searches it alongside the built-in indexes.</p>
+        </details>
+        <details>
+          <summary>Where do files go?</summary>
+          <p><code>Download/DD</code> on your phone's storage, visible to every file manager. Finished media can optionally be shown in your Gallery and Music apps.</p>
+        </details>
+        <details>
+          <summary>Is this legal?</summary>
+          <p>BitTorrent is a protocol; DD is a client and a search aggregator. It hosts nothing and uploads nothing of its own. What you download is your responsibility. Respect copyright law where you live.</p>
+        </details>
+      </div>
+    </section>
 
-    <script src="script.js"></script>
+    <!-- ─────────── CTA ─────────── -->
+    <section class="cta container reveal">
+      <div class="cta-card">
+        <div class="mark big">DD<span class="mark-arrow">↓</span></div>
+        <h2>Ready when you are.</h2>
+        <p>One APK. Every index. Nothing to pay.</p>
+        <div class="hero-actions center">
+          <a class="btn btn-primary btn-lg" href="https://github.com/SONUVERMA11/DD/releases/latest" data-download>Download APK</a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/SONUVERMA11/DD/issues" target="_blank" rel="noopener">Report an issue</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand"><span class="mark">DD<span class="mark-arrow">↓</span></span><span class="brand-text">Deep Downloader</span></div>
+        <p class="muted">Made by Sonu Verma. Free and open source under the MIT licence.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/SONUVERMA11/DD" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/SONUVERMA11/DD/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/SONUVERMA11/DD/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/SONUVERMA11/DD/actions" target="_blank" rel="noopener">Builds</a>
+      </div>
+    </div>
+    <p class="container legal">DD searches public indexes and never hosts, stores or uploads files of its own. You are responsible for what you download. Trademarks belong to their owners.</p>
+  </footer>
+
+  <script src="script.js" defer></script>
 </body>
 </html>

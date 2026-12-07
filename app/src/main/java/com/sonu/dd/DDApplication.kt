@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.os.Build
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.sonu.dd.core.download.DownloadManager
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -20,9 +21,14 @@ class DDApplication : Application(), Configuration.Provider {
             .setWorkerFactory(workerFactory)
             .build()
 
+    @Inject
+    lateinit var downloadManager: DownloadManager
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        // Starts the torrent engine for the whole process and restores unfinished downloads.
+        downloadManager.initialize()
     }
 
     private fun createNotificationChannels() {
