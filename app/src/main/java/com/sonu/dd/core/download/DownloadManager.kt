@@ -19,6 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.sonu.dd.DDApplication
 import com.sonu.dd.MainActivity
+import com.sonu.dd.R
 import com.sonu.dd.core.data.datastore.DDPreferences
 import com.sonu.dd.core.data.db.DownloadDao
 import com.sonu.dd.core.data.db.DownloadEntity
@@ -36,15 +37,19 @@ import com.sonu.dd.core.torrent.TorrentDownloadState
 import com.sonu.dd.core.torrent.TorrentEngine
 import com.sonu.dd.core.torrent.TrackerManager
 import com.sonu.dd.core.util.FileUtils
+import com.sonu.dd.core.util.userMessage
 import com.sonu.dd.feature.search.data.await
 import com.sonu.dd.service.DownloadForegroundService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -55,7 +60,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.jsoup.Jsoup
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -89,15 +96,27 @@ class DownloadManager @Inject constructor(
 ) {
     companion object {
         private const val TAG = "DownloadManager"
+        private const val HISTORY_POINTS = 60
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialized = AtomicBoolean(false)
-    private val completedHandled = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val completedHandled = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+    /** Last (progress bucket, status) written per torrent, so the DB isn't rewritten when nothing changed. */
+    private val persisted = ConcurrentHashMap<String, Pair<Int, String>>()
 
     private val _peak = MutableStateFlow(0L)
     private val _networkAllowed = MutableStateFlow(true)
     val networkAllowed: StateFlow<Boolean> = _networkAllowed.asStateFlow()
+
+    /** Human-readable one-off notices (e.g. a resume that failed). */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    /** Total download speed for the last [HISTORY_POINTS] seconds, oldest first. */
+    private val _speedHistory = MutableStateFlow<List<Long>>(emptyList())
+    val speedHistory: StateFlow<List<Long>> = _speedHistory.asStateFlow()
 
     /** Every download, newest first, with live progress merged in. */
     val downloads: StateFlow<List<DownloadState>> = combine(
@@ -220,23 +239,34 @@ class DownloadManager @Inject constructor(
                 }
             }
         }
-        // Persist progress every few seconds (cheap; keeps the list right after a crash).
+        // Speed history for the graph (1 Hz) and cheap, deduplicated progress persistence.
         scope.launch {
-            var last = 0L
+            var lastPersist = 0L
             engine.torrents.collect { live ->
+                val total = live.values.sumOf { it.downloadSpeed }
+                _speedHistory.value = (_speedHistory.value + total).takeLast(HISTORY_POINTS)
+
                 val now = System.currentTimeMillis()
-                if (now - last < 3000) return@collect
-                last = now
-                live.values.forEach { info ->
-                    val done = info.hasMetadata && info.progress >= 1f
-                    downloadDao.updateProgress(info.id, info.progress, info.downloadedSize)
-                    downloadDao.updateStatus(info.id, (if (done) DownloadStatus.COMPLETED else info.state.toStatus()).name)
-                    if (info.hasMetadata) downloadDao.updateMeta(info.id, info.name, info.totalSize)
-                    if (done || info.state == TorrentDownloadState.COMPLETED || info.state == TorrentDownloadState.SEEDING) {
-                        onFinished(info.id)
-                    }
-                }
+                if (now - lastPersist < 3000) return@collect
+                lastPersist = now
+                live.values.forEach { info -> persistIfChanged(info) }
             }
+        }
+    }
+
+    private suspend fun persistIfChanged(info: TorrentDownloadInfo) {
+        val done = info.hasMetadata && info.progress >= 1f
+        val status = (if (done) DownloadStatus.COMPLETED else info.state.toStatus()).name
+        val bucket = (info.progress * 1000).toInt()
+        val key = bucket to status
+        if (persisted[info.id] != key) {
+            persisted[info.id] = key
+            downloadDao.updateProgress(info.id, info.progress, info.downloadedSize)
+            downloadDao.updateStatus(info.id, status)
+            if (info.hasMetadata) downloadDao.updateMeta(info.id, info.name, info.totalSize)
+        }
+        if (done || info.state == TorrentDownloadState.COMPLETED || info.state == TorrentDownloadState.SEEDING) {
+            onFinished(info.id)
         }
     }
 
@@ -290,8 +320,8 @@ class DownloadManager @Inject constructor(
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     /**
-     * Starts a download from a magnet URI or an http(s) link to a .torrent file.
-     * Returns the download id (info-hash).
+     * Starts a download from a magnet URI, an http(s) link to a .torrent file, or a web page
+     * that contains a magnet link. Returns the download id (info-hash).
      */
     suspend fun add(
         link: String,
@@ -304,15 +334,17 @@ class DownloadManager @Inject constructor(
         val seq = sequential ?: preferences.sequentialDefaultFlow.first()
         var magnet: String? = null
         var bytes: ByteArray? = null
+        val trimmed = link.trim()
         when {
-            link.startsWith("magnet:", true) -> magnet = link
-            link.startsWith("http", true) -> {
-                when (val fetched = fetchTorrent(link)) {
+            trimmed.startsWith("magnet:", true) -> magnet = trimmed
+            trimmed.matches(Regex("(?i)[0-9a-f]{40}")) -> magnet = "magnet:?xt=urn:btih:${trimmed.lowercase()}"
+            trimmed.startsWith("http", true) -> {
+                when (val fetched = fetchTorrent(trimmed)) {
                     is Fetched.Magnet -> magnet = fetched.uri
                     is Fetched.Bytes -> bytes = fetched.data
                 }
             }
-            else -> throw IllegalArgumentException("Unsupported link")
+            else -> throw IllegalArgumentException("That isn't a magnet link, info-hash or .torrent URL")
         }
         addInternal(magnet, bytes, name, size, source, seq)
     }
@@ -322,7 +354,7 @@ class DownloadManager @Inject constructor(
         initialize()
         val bytes = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        } ?: throw IllegalArgumentException("Cannot read torrent file")
+        } ?: throw IllegalArgumentException("Couldn't read that file")
         addInternal(null, bytes, uri.lastPathSegment ?: "Torrent", 0, TorrentSource.KNABEN, preferences.sequentialDefaultFlow.first())
     }
 
@@ -330,7 +362,10 @@ class DownloadManager @Inject constructor(
         magnet: String?, bytes: ByteArray?, name: String, size: Long, source: TorrentSource, sequential: Boolean,
     ): String {
         val id = (if (bytes != null) engine.infoHashOf(bytes) else magnet?.let { engine.infoHashOf(it) })
-            ?: throw IllegalArgumentException("Invalid magnet or torrent")
+            ?: throw IllegalArgumentException(
+                if (bytes != null) "The link didn't return a torrent file (the site may need a browser). Try another result."
+                else "That magnet link is invalid",
+            )
         if (bytes != null) torrentCacheFile(id).apply { parentFile?.mkdirs() }.writeBytes(bytes)
 
         val existing = downloadDao.getDownloadById(id)
@@ -347,6 +382,7 @@ class DownloadManager @Inject constructor(
             )
         }
         completedHandled.remove(id)
+        persisted.remove(id)
         engine.add(magnet, bytes, saveDir, sequential, startPaused = !_networkAllowed.value)
         return id
     }
@@ -366,15 +402,19 @@ class DownloadManager @Inject constructor(
                 engine.resume(id)
             } else {
                 // Not in the session (e.g. failed earlier) — re-add it.
-                downloadDao.getDownloadById(id)?.let { row ->
-                    runCatching {
-                        engine.add(
-                            row.magnetUri.takeIf { it.isNotBlank() },
-                            torrentCacheFile(id).takeIf { it.exists() }?.readBytes(),
-                            File(row.savePath.ifBlank { defaultSaveDir().absolutePath }),
-                            row.sequential,
-                        )
-                    }
+                val row = downloadDao.getDownloadById(id) ?: return@launch
+                runCatching {
+                    engine.add(
+                        row.magnetUri.takeIf { it.isNotBlank() },
+                        torrentCacheFile(id).takeIf { it.exists() }?.readBytes(),
+                        File(row.savePath.ifBlank { defaultSaveDir().absolutePath }),
+                        row.sequential,
+                    )
+                }.onSuccess {
+                    persisted.remove(id)
+                    downloadDao.updateStatus(id, DownloadStatus.METADATA.name)
+                }.onFailure {
+                    _messages.tryEmit("Couldn't resume ${row.name}: ${it.userMessage()}")
                 }
             }
         }
@@ -393,6 +433,7 @@ class DownloadManager @Inject constructor(
 
     fun remove(id: String, deleteFiles: Boolean) {
         engine.remove(id, deleteFiles)
+        persisted.remove(id)
         scope.launch {
             downloadDao.deleteDownload(id)
             torrentCacheFile(id).delete()
@@ -412,6 +453,7 @@ class DownloadManager @Inject constructor(
             downloads.value.filter { it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.FAILED }
                 .forEach { d ->
                     engine.remove(d.id, deleteFiles = false)
+                    persisted.remove(d.id)
                     downloadDao.deleteDownload(d.id)
                 }
         }
@@ -469,22 +511,41 @@ class DownloadManager @Inject constructor(
         class Bytes(val data: ByteArray) : Fetched
     }
 
-    /** Downloads a .torrent over HTTP, following redirects manually so magnet: redirects (Jackett) work. */
+    /**
+     * Downloads a .torrent over HTTP. Follows redirects manually so magnet: redirects (Jackett)
+     * work, and if the URL turns out to be a web page it looks for a magnet link inside it,
+     * which is what many index "download" links really are.
+     */
     private suspend fun fetchTorrent(url: String): Fetched {
         val client = httpClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
         var current = url
         repeat(6) {
-            val response = client.newCall(Request.Builder().url(current).build()).await()
+            val response = client.newCall(
+                Request.Builder().url(current)
+                    .header("Accept", "application/x-bittorrent, text/html;q=0.8, */*;q=0.5")
+                    .build(),
+            ).await()
             response.use { resp ->
                 if (resp.isRedirect) {
-                    val location = resp.header("Location") ?: throw IllegalStateException("Bad redirect")
+                    val location = resp.header("Location") ?: throw IllegalStateException("The site sent a broken redirect")
                     if (location.startsWith("magnet:", true)) return Fetched.Magnet(location)
                     current = resp.request.url.resolve(location)?.toString() ?: location
                 } else {
-                    if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} fetching torrent")
-                    val body = resp.body?.bytes() ?: throw IllegalStateException("Empty torrent")
-                    val text = String(body, 0, minOf(body.size, 64), Charsets.ISO_8859_1)
-                    if (text.startsWith("magnet:", true)) return Fetched.Magnet(String(body).trim())
+                    if (!resp.isSuccessful) throw com.sonu.dd.feature.search.data.HttpStatusException(resp.code, current)
+                    val body = resp.body?.bytes() ?: throw IllegalStateException("The site returned an empty file")
+                    if (body.isEmpty()) throw IllegalStateException("The site returned an empty file")
+                    val head = String(body, 0, minOf(body.size, 64), Charsets.ISO_8859_1).trimStart()
+                    if (head.startsWith("magnet:", true)) return Fetched.Magnet(String(body).trim())
+                    // Bencoded torrents start with "d" (a dictionary). Anything else is probably HTML.
+                    if (head.startsWith("d") && engine.infoHashOf(body) != null) return Fetched.Bytes(body)
+                    val contentType = resp.header("Content-Type").orEmpty()
+                    if (contentType.contains("html", true) || head.startsWith("<")) {
+                        val html = String(body, Charsets.UTF_8)
+                        val magnet = Jsoup.parse(html, current).selectFirst("a[href^=magnet:]")?.attr("href")
+                            ?: Regex("magnet:\\?xt=urn:btih:[^\"'<\\s]+").find(html)?.value?.replace("&amp;", "&")
+                        if (magnet != null) return Fetched.Magnet(magnet)
+                        throw IllegalStateException("That page has no magnet link or torrent file. Try another result.")
+                    }
                     return Fetched.Bytes(body)
                 }
             }
@@ -512,9 +573,10 @@ class DownloadManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, DDApplication.CHANNEL_COMPLETION)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_dd)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()

@@ -1,20 +1,21 @@
 package com.sonu.dd.feature.search.ui
 
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,355 +24,293 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.sonu.dd.core.domain.model.TorrentCategory
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sonu.dd.core.domain.model.TorrentSource
+import com.sonu.dd.core.ui.components.DDCard
+import com.sonu.dd.core.ui.components.DDChip
+import com.sonu.dd.core.ui.components.GroupDivider
+import com.sonu.dd.core.ui.components.IconTile
+import com.sonu.dd.core.ui.components.PrimaryButton
+import com.sonu.dd.core.ui.components.SectionLabel
+import com.sonu.dd.core.ui.components.SoftIconButton
+import com.sonu.dd.core.ui.components.pressable
+import com.sonu.dd.core.ui.theme.DDShapes
 import com.sonu.dd.core.ui.theme.DDThemeColors
+import com.sonu.dd.core.ui.theme.TileColors
 import kotlinx.coroutines.delay
 
+private data class Browse(val label: String, val query: String, val icon: ImageVector, val tint: Color)
+
+private val BROWSE = listOf(
+    Browse("Movies", "1080p", Icons.Rounded.Movie, TileColors.Pink),
+    Browse("TV shows", "S01 1080p", Icons.Rounded.Tv, TileColors.Indigo),
+    Browse("Music", "FLAC", Icons.Rounded.MusicNote, TileColors.Purple),
+    Browse("Books", "epub", Icons.Rounded.MenuBook, TileColors.Orange),
+    Browse("Games", "repack", Icons.Rounded.SportsEsports, TileColors.Green),
+    Browse("Apps", "x64", Icons.Rounded.Computer, TileColors.Blue),
+)
+
+private val TRENDING = listOf("2160p HDR", "1080p WEB-DL", "FLAC 24bit", "epub", "ubuntu", "Blender open movie", "audiobook", "4K remux")
+
 /**
- * Home / Search screen with hero search bar, category chips, trending, and recent searches.
+ * Home: hero search, browse tiles, recent searches and trending terms.
  */
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
     onSearch: (String) -> Unit,
-    modifier: Modifier = Modifier
+    onAddLink: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val recentSearches by viewModel.recentSearches.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val recentSearches by viewModel.recentSearches.collectAsStateWithLifecycle()
     val colors = DDThemeColors.current
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val indexCount = TorrentSource.entries.size - 1
 
-    // Animated placeholder cycling
-    val placeholders = listOf(
-        "Search movies…", "Search music…", "Search books…",
-        "Search games…", "Search software…"
-    )
-    var placeholderIndex by remember { mutableIntStateOf(0) }
+    // A magnet on the clipboard becomes a one-tap card.
+    var clipMagnet by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        while (true) {
-            delay(2500)
-            placeholderIndex = (placeholderIndex + 1) % placeholders.size
-        }
+        delay(400) // clipboard is readable only once the window has focus
+        val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+            ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
+        if (clip != null && clip.startsWith("magnet:", true)) clipMagnet = clip
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.materialScheme.background)
-            .padding(top = 48.dp)
+    val placeholders = listOf("Search movies, music, books…", "Try \"ubuntu\"", "Try \"FLAC\"", "Search 12 indexes at once")
+    var placeholderIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(2800); placeholderIndex = (placeholderIndex + 1) % placeholders.size }
+    }
+
+    fun submit(q: String) {
+        val t = q.trim()
+        if (t.isBlank()) return
+        focus.clearFocus()
+        viewModel.updateQuery(t)
+        onSearch(t)
+    }
+
+    LazyColumn(
+        modifier.fillMaxSize().background(colors.background),
+        contentPadding = PaddingValues(bottom = 130.dp),
     ) {
-        // App title
-        Column(
-            modifier = Modifier.padding(horizontal = 24.dp)
-        ) {
-            Text(
-                text = "DD",
-                style = MaterialTheme.typography.displayLarge,
-                color = colors.accent,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = "Download Smarter, Deeper.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Hero Search Bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-        ) {
-            TextField(
-                value = uiState.query,
-                onValueChange = viewModel::updateQuery,
-                placeholder = {
-                    Text(
-                        text = placeholders[placeholderIndex],
-                        color = colors.textTertiary
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = colors.accent
-                    )
-                },
-                trailingIcon = {
-                    if (uiState.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.updateQuery("") }) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Clear",
-                                tint = colors.textTertiary
-                            )
-                        }
+        // ── Brand header ───────────────────────────────────
+        item {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(40.dp).clip(DDShapes.chip)
+                        .background(Brush.linearGradient(colors.accentGradient, Offset.Zero, Offset(120f, 140f))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("DD", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp))
+                        Icon(Icons.Rounded.ArrowDownward, null, tint = Color.White, modifier = Modifier.size(10.dp).padding(bottom = 2.dp))
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp)),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = colors.materialScheme.surface,
-                    unfocusedContainerColor = colors.materialScheme.surface,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = colors.accent,
-                    focusedTextColor = colors.materialScheme.onSurface,
-                    unfocusedTextColor = colors.materialScheme.onSurface,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = { onSearch(uiState.query) }
-                ),
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Category Chips
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val categories = listOf(
-                TorrentCategory.MOVIES,
-                TorrentCategory.MUSIC,
-                TorrentCategory.BOOKS,
-                TorrentCategory.SOFTWARE,
-                TorrentCategory.GAMES,
-                TorrentCategory.DOCUMENTS,
-            )
-            items(categories) { cat ->
-                CategoryChip(
-                    emoji = cat.emoji,
-                    label = cat.displayName,
-                    onClick = {
-                        // A bare category word ("movies") matches few torrent names; use a term that does.
-                        val q = when (cat) {
-                            TorrentCategory.MOVIES -> "1080p"
-                            TorrentCategory.MUSIC -> "FLAC"
-                            TorrentCategory.BOOKS -> "epub"
-                            TorrentCategory.SOFTWARE -> "x64"
-                            TorrentCategory.GAMES -> "repack"
-                            TorrentCategory.DOCUMENTS -> "pdf"
-                            else -> cat.displayName.lowercase()
-                        }
-                        viewModel.updateQuery(q)
-                        onSearch(q)
-                    }
-                )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Deep Downloader", style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+                    Text("$indexCount indexes · results stream in live", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
-
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            // Recent Searches
-            if (recentSearches.isNotEmpty()) {
-                item {
-                    Row(
+        // ── Title + hero search ────────────────────────────
+        item {
+            Text(
+                "Find anything.",
+                style = MaterialTheme.typography.displayMedium, color = colors.onBackground,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .shadow(if (colors.isDark) 18.dp else 10.dp, DDShapes.card, ambientColor = colors.accent.copy(alpha = 0.18f), spotColor = colors.accent.copy(alpha = 0.22f))
+                    .clip(DDShapes.card).background(colors.surface).border(1.dp, colors.cardBorder, DDShapes.card)
+                    .padding(start = 16.dp, end = 8.dp).height(58.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Search, null, tint = colors.accent, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (uiState.query.isEmpty()) {
+                        AnimatedContent(
+                            placeholderIndex,
+                            transitionSpec = { (fadeIn() + slideInVertically { it / 2 }) togetherWith (fadeOut() + slideOutVertically { -it / 2 }) },
+                            label = "ph",
+                        ) { i ->
+                            Text(placeholders[i], style = MaterialTheme.typography.bodyLarge, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    BasicTextField(
+                        value = uiState.query,
+                        onValueChange = viewModel::updateQuery,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                        cursorBrush = SolidColor(colors.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { submit(uiState.query) }),
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Recent Searches",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.materialScheme.onBackground,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Clear All",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent,
-                            modifier = Modifier.clickable { viewModel.clearAllHistory() }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    )
                 }
+                if (uiState.query.isNotEmpty()) {
+                    SoftIconButton(Icons.Rounded.Close, "Clear", { viewModel.updateQuery("") }, tint = colors.textSecondary, size = 32.dp)
+                    Spacer(Modifier.width(6.dp))
+                    SoftIconButton(Icons.Rounded.Search, "Search", { submit(uiState.query) }, size = 40.dp)
+                }
+            }
+        }
 
-                items(recentSearches.take(8)) { search ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                viewModel.updateQuery(search.query)
-                                onSearch(search.query)
-                            }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.History,
-                            contentDescription = null,
-                            tint = colors.textTertiary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = search.query,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.materialScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        IconButton(
-                            onClick = { viewModel.deleteSearchHistory(search.query) },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Remove",
-                                tint = colors.textTertiary,
-                                modifier = Modifier.size(14.dp)
+        // ── Clipboard magnet ───────────────────────────────
+        item {
+            AnimatedVisibility(clipMagnet != null) {
+                val magnet = clipMagnet ?: return@AnimatedVisibility
+                DDCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconTile(Icons.Rounded.Link, TileColors.Teal, size = 40.dp, corner = 12.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Magnet link on your clipboard", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                            Text(
+                                Regex("[?&]dn=([^&]+)").find(magnet)?.groupValues?.get(1)
+                                    ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() } ?: magnet.take(60),
+                                style = MaterialTheme.typography.bodySmall, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        PrimaryButton("Download", { onAddLink(magnet); clipMagnet = null }, Modifier.height(40.dp))
                     }
                 }
-
-                item { Spacer(modifier = Modifier.height(20.dp)) }
             }
+        }
 
-            // Trending section
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                ) {
-                    Icon(
-                        Icons.Default.TrendingUp,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Popular Categories",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.materialScheme.onBackground,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            val trendingItems = listOf(
-                "2160p HDR", "1080p WEB-DL", "FLAC",
-                "epub", "ubuntu", "Blender open movie"
-            )
-
-            items(trendingItems) { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            viewModel.updateQuery(item)
-                            onSearch(item)
+        // ── Browse tiles ───────────────────────────────────
+        item {
+            SectionLabel("Browse")
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BROWSE.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { b ->
+                            DDCard(Modifier.weight(1f), onClick = { submit(b.query) }) {
+                                Column(Modifier.padding(14.dp)) {
+                                    IconTile(b.icon, b.tint, size = 38.dp, corner = 11.dp)
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(b.label, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, maxLines = 1)
+                                    Text(b.query, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1)
+                                }
+                            }
                         }
-                        .padding(vertical = 10.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        colors.accent.copy(alpha = 0.2f),
-                                        colors.accent.copy(alpha = 0.05f)
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.TrendingUp,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = item,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.materialScheme.onBackground
-                    )
                 }
             }
+        }
 
-            // Bottom padding for nav bar
-            item { Spacer(modifier = Modifier.height(100.dp)) }
+        // ── Recent ─────────────────────────────────────────
+        if (recentSearches.isNotEmpty()) {
+            item {
+                SectionLabel("Recent") {
+                    Text(
+                        "Clear", style = MaterialTheme.typography.labelMedium, color = colors.accent,
+                        modifier = Modifier.pressable { viewModel.clearAllHistory() },
+                    )
+                }
+                DDCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = DDShapes.group) {
+                    val list = recentSearches.take(6)
+                    list.forEachIndexed { i, search ->
+                        Row(
+                            Modifier.fillMaxWidth().pressable { submit(search.query) }.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.History, null, tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                search.query, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface,
+                                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            SoftIconButton(Icons.Rounded.Close, "Remove", { viewModel.deleteSearchHistory(search.query) }, tint = colors.textTertiary, size = 32.dp)
+                        }
+                        if (i < list.lastIndex) GroupDivider(indent = 48.dp)
+                    }
+                }
+            }
+        }
+
+        // ── Trending ───────────────────────────────────────
+        item {
+            SectionLabel("Popular right now")
+            TrendingChips(onPick = { submit(it) })
+        }
+
+        item {
+            Text(
+                "DD searches public indexes and never hosts files. Download only what you have the right to.",
+                style = MaterialTheme.typography.bodySmall, color = colors.textTertiary,
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
+            )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryChip(
-    emoji: String,
-    label: String,
-    onClick: () -> Unit
-) {
-    val colors = DDThemeColors.current
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.materialScheme.surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+private fun TrendingChips(onPick: (String) -> Unit) {
+    FlowRow(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = "$emoji $label",
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.materialScheme.onSurface
-        )
+        TRENDING.forEachIndexed { i, term ->
+            DDChip(term, selected = false, onClick = { onPick(term) }, icon = if (i < 2) Icons.Rounded.LocalFireDepartment else null)
+        }
     }
 }

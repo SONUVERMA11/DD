@@ -35,6 +35,7 @@ import org.libtorrent4j.alerts.AlertType
 import org.libtorrent4j.alerts.FileErrorAlert
 import org.libtorrent4j.alerts.MetadataReceivedAlert
 import org.libtorrent4j.alerts.SaveResumeDataAlert
+import org.libtorrent4j.alerts.TorrentAlert
 import org.libtorrent4j.alerts.TorrentErrorAlert
 import org.libtorrent4j.alerts.TorrentFinishedAlert
 import org.libtorrent4j.swig.error_code
@@ -100,18 +101,27 @@ data class EngineSettings(
     val proxyType: Int = 1, // 0 = HTTP, 1 = SOCKS5
 )
 
+/** Metadata that never changes once known; computed once instead of on every tick. */
+private class TorrentMeta(
+    val name: String,
+    val totalSize: Long,
+    val files: List<String>,
+    val primaryFile: String?,
+)
+
 /**
  * App-wide BitTorrent engine (libtorrent via libtorrent4j).
  *
- * Unlike v1 this lives for the whole process — not a screen — so downloads keep going when
- * the UI is closed (the foreground service keeps the process alive). Resume data is written
- * to disk so every torrent comes back exactly where it was after a restart or crash.
+ * Lives for the whole process so downloads keep going when the UI is closed (the foreground
+ * service keeps the process alive). Resume data is written to disk so every torrent comes
+ * back exactly where it was after a restart or crash.
  *
  * Speed work done here:
- *  - High connection limits, fast connect rate, deep request queues, uTP+TCP mixed mode
+ *  - High connection limits, fast connect rate, deep request queues, large disk queue
  *  - UPnP / NAT-PMP port mapping and LSD for more incoming peers
  *  - DHT with several bootstrap routers, announce to every tracker/tier
- *  - ~20 fresh public trackers injected into every torrent ([TrackerManager])
+ *  - ~100 fresh public trackers injected into every torrent ([TrackerManager])
+ *  - Metadata (file lists, names) cached per torrent so the 1 Hz status loop stays cheap
  */
 @Singleton
 class TorrentEngine @Inject constructor(
@@ -123,15 +133,21 @@ class TorrentEngine @Inject constructor(
         private const val DHT_BOOTSTRAP =
             "dht.libtorrent.org:25401,router.bittorrent.com:6881,router.utorrent.com:6881," +
                 "dht.transmissionbt.com:6881,router.bitcomet.com:6881,dht.aelitis.com:6881"
+        private const val MAX_FILES_LISTED = 300
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessionManager = SessionManager(false)
     private val handles = ConcurrentHashMap<String, TorrentHandle>()
+    private val metas = ConcurrentHashMap<String, TorrentMeta>()
     private val sequentialWanted = ConcurrentHashMap<String, Boolean>()
     private val errors = ConcurrentHashMap<String, String>()
     private var tickerJob: Job? = null
     private var listenerAdded = false
+
+    /** Set when the native session could not be started; surfaced to the user instead of a null crash. */
+    @Volatile
+    private var startFailure: String? = null
 
     @Volatile
     var settings = EngineSettings()
@@ -171,10 +187,12 @@ class TorrentEngine @Inject constructor(
             // POSIX disk I/O is more reliable than mmap on Android (scoped storage, SD cards).
             params.setPosixDiskIO()
             sessionManager.start(params)
+            startFailure = null
             _isRunning.value = true
             startTicker()
             Log.d(TAG, "Engine started")
         } catch (e: Throwable) {
+            startFailure = e.message ?: e.javaClass.simpleName
             Log.e(TAG, "Failed to start engine", e)
         }
     }
@@ -194,6 +212,7 @@ class TorrentEngine @Inject constructor(
         tickerJob?.cancel()
         sessionManager.stop()
         handles.clear()
+        metas.clear()
         _torrents.value = emptyMap()
         _isRunning.value = false
     }
@@ -206,26 +225,47 @@ class TorrentEngine @Inject constructor(
 
         // Throughput
         int(settings_pack.int_types.connections_limit, s.maxConnections)
-        int(settings_pack.int_types.connection_speed, 200) // new connection attempts per second
-        int(settings_pack.int_types.torrent_connect_boost, 30)
+        int(settings_pack.int_types.connections_slack, 30)
+        int(settings_pack.int_types.connection_speed, 250) // new connection attempts per second
+        int(settings_pack.int_types.torrent_connect_boost, 50)
         int(settings_pack.int_types.max_out_request_queue, 1500)
         int(settings_pack.int_types.max_allowed_in_request_queue, 2000)
         int(settings_pack.int_types.max_peerlist_size, 4000)
-        int(settings_pack.int_types.send_buffer_watermark, 3 * 1024) // KiB
+        int(settings_pack.int_types.max_paused_peerlist_size, 1000)
+        int(settings_pack.int_types.send_buffer_watermark, 3 * 1024 * 1024)
+        int(settings_pack.int_types.send_buffer_low_watermark, 512 * 1024)
+        // The default 1 MiB disk queue stalls fast downloads while the flash catches up.
+        int(settings_pack.int_types.max_queued_disk_bytes, 32 * 1024 * 1024)
         int(settings_pack.int_types.peer_connect_timeout, 7)
-        int(settings_pack.int_types.min_reconnect_time, 30)
-        int(settings_pack.int_types.unchoke_slots_limit, 16)
-        int(settings_pack.int_types.mixed_mode_algorithm, 0) // prefer TCP when mixing with uTP
+        int(settings_pack.int_types.peer_timeout, 60)
+        int(settings_pack.int_types.inactivity_timeout, 45)
+        int(settings_pack.int_types.request_timeout, 30)
+        int(settings_pack.int_types.piece_timeout, 15)
+        int(settings_pack.int_types.max_failcount, 2)
+        int(settings_pack.int_types.min_reconnect_time, 20)
+        int(settings_pack.int_types.unchoke_slots_limit, 24)
+        int(settings_pack.int_types.mixed_mode_algorithm, settings_pack.bandwidth_mixed_algo_t.prefer_tcp.swigValue())
         int(settings_pack.int_types.aio_threads, 8)
         int(settings_pack.int_types.hashing_threads, 2)
+        int(settings_pack.int_types.auto_manage_interval, 15)
+        int(settings_pack.int_types.tracker_completion_timeout, 20)
+        int(settings_pack.int_types.tracker_receive_timeout, 10)
+        int(settings_pack.int_types.stop_tracker_timeout, 2)
         bool(settings_pack.bool_types.close_redundant_connections, true)
         bool(settings_pack.bool_types.smooth_connects, false)
+        bool(settings_pack.bool_types.allow_multiple_connections_per_ip, true)
+        bool(settings_pack.bool_types.enable_outgoing_utp, true)
+        bool(settings_pack.bool_types.enable_outgoing_tcp, true)
+        bool(settings_pack.bool_types.enable_incoming_tcp, true)
+        bool(settings_pack.bool_types.rate_limit_ip_overhead, false)
+        bool(settings_pack.bool_types.strict_end_game_mode, false)
 
         // Queueing
         int(settings_pack.int_types.active_downloads, s.maxActiveDownloads)
         int(settings_pack.int_types.active_seeds, 4)
         int(settings_pack.int_types.active_checking, 2)
         int(settings_pack.int_types.active_limit, s.maxActiveDownloads + 8)
+        bool(settings_pack.bool_types.dont_count_slow_torrents, true)
 
         // Peer discovery
         bool(settings_pack.bool_types.enable_dht, s.dht)
@@ -237,7 +277,14 @@ class TorrentEngine @Inject constructor(
         bool(settings_pack.bool_types.announce_to_all_tiers, true)
         bool(settings_pack.bool_types.validate_https_trackers, false)
         str(settings_pack.string_types.dht_bootstrap_nodes, DHT_BOOTSTRAP)
+        int(settings_pack.int_types.dht_upload_rate_limit, 16000)
         bool(settings_pack.bool_types.anonymous_mode, s.anonymousMode)
+        if (!s.anonymousMode) str(settings_pack.string_types.user_agent, "DD/2.1 libtorrent/2.0")
+
+        // Encryption on but not forced: lets ISPs that throttle plain BitTorrent see less.
+        int(settings_pack.int_types.out_enc_policy, settings_pack.enc_policy.pe_enabled.swigValue())
+        int(settings_pack.int_types.in_enc_policy, settings_pack.enc_policy.pe_enabled.swigValue())
+        int(settings_pack.int_types.allowed_enc_level, settings_pack.enc_level.pe_both.swigValue())
 
         // Limits (bytes/s, 0 = unlimited)
         int(settings_pack.int_types.download_rate_limit, s.downloadLimitKb * 1024)
@@ -292,17 +339,33 @@ class TorrentEngine @Inject constructor(
         startPaused: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
         if (!sessionManager.isRunning) start()
-        saveDir.mkdirs()
+        if (!sessionManager.isRunning) {
+            throw IllegalStateException(
+                "The download engine couldn't start" + (startFailure?.let { " ($it)" } ?: "") + ". Restart the app and try again.",
+            )
+        }
+        if (!saveDir.exists() && !saveDir.mkdirs()) {
+            throw IllegalStateException("Can't create the download folder ${saveDir.absolutePath}")
+        }
 
         val params: AddTorrentParams = when {
-            torrentBytes != null -> AddTorrentParams().apply { setTorrentInfo(TorrentInfo.bdecode(torrentBytes)) }
-            !source.isNullOrBlank() -> AddTorrentParams.parseMagnetUri(source)
+            torrentBytes != null -> {
+                val info = runCatching { TorrentInfo.bdecode(torrentBytes) }
+                    .getOrElse { throw IllegalArgumentException("That isn't a valid .torrent file") }
+                AddTorrentParams().apply { setTorrentInfo(info) }
+            }
+            !source.isNullOrBlank() -> runCatching { AddTorrentParams.parseMagnetUri(source) }
+                .getOrElse { throw IllegalArgumentException("That isn't a valid magnet link") }
             else -> throw IllegalArgumentException("Nothing to download")
         }
-        val id = (params.torrentInfo?.infoHash()?.toHex() ?: params.infoHashes.best.toHex()).lowercase()
+        val id = (params.torrentInfo?.infoHash()?.toHex() ?: params.infoHashes?.best?.toHex())?.lowercase()
+            ?: throw IllegalArgumentException("Couldn't read the torrent's info-hash")
 
-        // Already running? Nothing to do.
-        handles[id]?.let { if (it.isValid) return@withContext id }
+        // Already in the session? Make sure it's running and we're done.
+        handles[id]?.takeIf { it.isValid }?.let {
+            if (!startPaused) resume(id)
+            return@withContext id
+        }
 
         val restored = loadResumeParams(id)
         val p = restored ?: params
@@ -323,8 +386,11 @@ class TorrentEngine @Inject constructor(
         p.flags = flags
         sequentialWanted[id] = sequential
         errors.remove(id)
+        metas.remove(id)
 
-        SessionHandle(sessionManager.swig()).asyncAddTorrent(p)
+        val swig = sessionManager.swig()
+            ?: throw IllegalStateException("The download engine isn't running. Restart the app and try again.")
+        SessionHandle(swig).asyncAddTorrent(p)
         Log.d(TAG, "Adding $id (restored=${restored != null}, trackers=${p.trackers.size})")
         id
     }
@@ -351,17 +417,22 @@ class TorrentEngine @Inject constructor(
 
     fun pause(id: String) {
         handles[id]?.takeIf { it.isValid }?.let {
-            it.unsetFlags(TorrentFlags.AUTO_MANAGED)
-            it.pause()
-            it.saveResumeData()
+            runCatching {
+                it.unsetFlags(TorrentFlags.AUTO_MANAGED)
+                it.pause()
+                it.saveResumeData()
+            }
         }
     }
 
     fun resume(id: String) {
         handles[id]?.takeIf { it.isValid }?.let {
             errors.remove(id)
-            it.resume()
-            it.forceReannounce()
+            runCatching {
+                it.swig().clear_error()
+                it.resume()
+                it.forceReannounce()
+            }
         }
     }
 
@@ -383,20 +454,25 @@ class TorrentEngine @Inject constructor(
                     runCatching { it.addTracker(org.libtorrent4j.AnnounceEntry(url)) }
                 }
             }
-            it.forceReannounce()
-            it.forceDHTAnnounce()
+            runCatching {
+                it.forceReannounce()
+                it.forceDHTAnnounce()
+            }
         }
     }
 
     fun remove(id: String, deleteFiles: Boolean) {
         val handle = handles.remove(id)
         if (handle != null && handle.isValid) {
-            if (deleteFiles) sessionManager.remove(handle, SessionHandle.DELETE_FILES)
-            else sessionManager.remove(handle)
+            runCatching {
+                if (deleteFiles) sessionManager.remove(handle, SessionHandle.DELETE_FILES)
+                else sessionManager.remove(handle)
+            }
         }
         File(resumeDir, "$id.resume").delete()
         sequentialWanted.remove(id)
         errors.remove(id)
+        metas.remove(id)
         _torrents.value = _torrents.value - id
     }
 
@@ -409,6 +485,8 @@ class TorrentEngine @Inject constructor(
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // Alerts
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    private fun idOf(alert: TorrentAlert<*>): String = alert.handle().infoHash().toHex().lowercase()
 
     private fun handleAlert(alert: Alert<*>) {
         try {
@@ -434,8 +512,15 @@ class TorrentEngine @Inject constructor(
                 AlertType.METADATA_RECEIVED -> {
                     val h = (alert as MetadataReceivedAlert).handle()
                     val id = h.infoHash().toHex().lowercase()
+                    metas.remove(id) // recomputed on the next tick with the real file list
                     h.saveResumeData() // persist the metadata so restarts don't need peers again
                     _events.tryEmit(EngineEvent.MetadataReceived(id))
+                }
+                AlertType.METADATA_FAILED -> {
+                    val id = idOf(alert as TorrentAlert<*>)
+                    val msg = "Nobody is sharing this torrent's details right now. Tap \"Find peers\" or try again later."
+                    errors[id] = msg
+                    _events.tryEmit(EngineEvent.Error(id, msg))
                 }
                 AlertType.TORRENT_FINISHED -> {
                     val h = (alert as TorrentFinishedAlert).handle()
@@ -452,14 +537,15 @@ class TorrentEngine @Inject constructor(
                 AlertType.TORRENT_ERROR -> {
                     val a = alert as TorrentErrorAlert
                     val id = a.handle().infoHash().toHex().lowercase()
-                    val msg = a.error().message ?: "Torrent error"
+                    val msg = a.error().message?.takeIf { it.isNotBlank() } ?: "The torrent hit an error. Tap resume to retry."
                     errors[id] = msg
                     _events.tryEmit(EngineEvent.Error(id, msg))
                 }
                 AlertType.FILE_ERROR -> {
                     val a = alert as FileErrorAlert
                     val id = a.handle().infoHash().toHex().lowercase()
-                    val msg = "File error: ${a.error().message}"
+                    val detail = a.error().message?.takeIf { it.isNotBlank() && it != "null" }
+                    val msg = "Can't write to storage" + (detail?.let { ": $it" } ?: "") + ". Check free space and permissions."
                     errors[id] = msg
                     _events.tryEmit(EngineEvent.Error(id, msg))
                 }
@@ -502,14 +588,40 @@ class TorrentEngine @Inject constructor(
         }
     }
 
+    /** Builds (once) and caches the parts of a torrent that never change after metadata arrives. */
+    private fun metaOf(id: String, h: TorrentHandle, st: TorrentStatus): TorrentMeta? {
+        if (!st.hasMetadata()) return null
+        metas[id]?.let { return it }
+        val ti = h.torrentFile() ?: return null
+        val fs = ti.files()
+        val n = fs.numFiles()
+        val list = ArrayList<String>(minOf(n, MAX_FILES_LISTED))
+        var maxSize = -1L
+        var maxIdx = 0
+        for (i in 0 until n) {
+            if (fs.padFileAt(i)) continue
+            if (list.size < MAX_FILES_LISTED) list.add(fs.filePath(i))
+            val size = fs.fileSize(i)
+            if (size > maxSize) { maxSize = size; maxIdx = i }
+        }
+        val meta = TorrentMeta(
+            name = ti.name(),
+            totalSize = ti.totalSize(),
+            files = list,
+            primaryFile = if (n > 0) File(h.savePath(), fs.filePath(maxIdx)).absolutePath else null,
+        )
+        metas[id] = meta
+        return meta
+    }
+
     private fun snapshotOf(id: String, h: TorrentHandle, st: TorrentStatus): TorrentDownloadInfo {
-        val ti = if (st.hasMetadata()) h.torrentFile() else null
-        val total = ti?.totalSize() ?: st.totalWanted()
+        val meta = metaOf(id, h, st)
+        val total = meta?.totalSize ?: st.totalWanted()
         val done = st.totalWantedDone()
         val rate = st.downloadPayloadRate().toLong()
         val paused = st.flags().and_(TorrentFlags.PAUSED).ne(torrent_flags_t())
         val sequential = st.flags().and_(TorrentFlags.SEQUENTIAL_DOWNLOAD).ne(torrent_flags_t())
-        val error = errors[id] ?: st.errorCode()?.takeIf { it.isError }?.message
+        val error = errors[id] ?: st.errorCode()?.takeIf { it.isError }?.message?.takeIf { it.isNotBlank() && it != "null" }
 
         val state = when {
             error != null -> TorrentDownloadState.ERROR
@@ -522,27 +634,9 @@ class TorrentEngine @Inject constructor(
             else -> TorrentDownloadState.DOWNLOADING
         }
 
-        var files: List<String> = emptyList()
-        var primary: String? = null
-        if (ti != null) {
-            val fs = ti.files()
-            val n = fs.numFiles()
-            val list = ArrayList<String>(minOf(n, 200))
-            var maxSize = -1L
-            var maxIdx = 0
-            for (i in 0 until n) {
-                if (fs.padFileAt(i)) continue
-                if (list.size < 200) list.add(fs.filePath(i))
-                val size = fs.fileSize(i)
-                if (size > maxSize) { maxSize = size; maxIdx = i }
-            }
-            files = list
-            primary = File(h.savePath(), fs.filePath(maxIdx)).absolutePath
-        }
-
         return TorrentDownloadInfo(
             id = id,
-            name = ti?.name() ?: st.name().ifBlank { id },
+            name = meta?.name ?: st.name().ifBlank { id },
             totalSize = total,
             downloadedSize = done,
             downloadSpeed = rate,
@@ -556,8 +650,8 @@ class TorrentEngine @Inject constructor(
             eta = if (rate > 0 && total > done) (total - done) / rate else 0L,
             sequential = sequential,
             hasMetadata = st.hasMetadata(),
-            files = files,
-            primaryFile = primary,
+            files = meta?.files ?: emptyList(),
+            primaryFile = meta?.primaryFile,
             error = error,
         )
     }

@@ -7,6 +7,7 @@ import com.sonu.dd.core.domain.model.DownloadState
 import com.sonu.dd.core.domain.model.TorrentSource
 import com.sonu.dd.core.download.DownloadManager
 import com.sonu.dd.core.download.TransferStats
+import com.sonu.dd.core.util.userMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
@@ -26,9 +27,14 @@ class DownloadViewModel @Inject constructor(
     val downloads: StateFlow<List<DownloadState>> = manager.downloads
     val stats: StateFlow<TransferStats> = manager.stats
     val networkAllowed: StateFlow<Boolean> = manager.networkAllowed
+    val speedHistory: StateFlow<List<Long>> = manager.speedHistory
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
+
+    init {
+        viewModelScope.launch { manager.messages.collect { _messages.send(it) } }
+    }
 
     fun addLink(link: String, name: String = "") {
         viewModelScope.launch {
@@ -40,7 +46,7 @@ class DownloadViewModel @Inject constructor(
             }
             manager.add(trimmed, displayName, 0, TorrentSource.KNABEN)
                 .onSuccess { _messages.send("Added: $displayName") }
-                .onFailure { _messages.send("Couldn't add: ${it.message}") }
+                .onFailure { _messages.send("Couldn't add: ${it.userMessage()}") }
         }
     }
 
@@ -48,7 +54,7 @@ class DownloadViewModel @Inject constructor(
         viewModelScope.launch {
             manager.addTorrentFile(uri)
                 .onSuccess { _messages.send("Torrent added") }
-                .onFailure { _messages.send("Couldn't open torrent: ${it.message}") }
+                .onFailure { _messages.send("Couldn't open torrent: ${it.userMessage()}") }
         }
     }
 
@@ -58,7 +64,7 @@ class DownloadViewModel @Inject constructor(
     fun setSequential(id: String, enabled: Boolean) = manager.setSequential(id, enabled)
     fun boost(id: String) {
         manager.boost(id)
-        viewModelScope.launch { _messages.send("Re-announced to all trackers & DHT") }
+        viewModelScope.launch { _messages.send("Asked every tracker and the DHT for more peers") }
     }
     fun pauseAll() = manager.pauseAll()
     fun resumeAll() = manager.resumeAll()

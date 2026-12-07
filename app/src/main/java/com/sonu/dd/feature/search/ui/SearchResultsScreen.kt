@@ -7,14 +7,9 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,33 +30,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SdStorage
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -77,10 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -91,11 +78,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.sonu.dd.core.domain.model.TorrentHealth
 import com.sonu.dd.core.domain.model.TorrentResult
+import com.sonu.dd.core.ui.components.DDCard
+import com.sonu.dd.core.ui.components.DDChip
+import com.sonu.dd.core.ui.components.EmptyState
+import com.sonu.dd.core.ui.components.IconTile
+import com.sonu.dd.core.ui.components.InsetRow
+import com.sonu.dd.core.ui.components.Pill
+import com.sonu.dd.core.ui.components.PrimaryButton
+import com.sonu.dd.core.ui.components.SecondaryButton
+import com.sonu.dd.core.ui.components.ShimmerBox
+import com.sonu.dd.core.ui.components.SoftIconButton
+import com.sonu.dd.core.ui.components.icon
+import com.sonu.dd.core.ui.components.tint
+import com.sonu.dd.core.ui.theme.DDShapes
 import com.sonu.dd.core.ui.theme.DDThemeColors
 import com.sonu.dd.feature.search.data.SourceStatus
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchResultsScreen(
     query: String,
@@ -111,7 +111,7 @@ fun SearchResultsScreen(
     val snackbar = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     var selected by remember { mutableStateOf<TorrentResult?>(null) }
-    var sortMenu by remember { mutableStateOf(false) }
+    var showSort by remember { mutableStateOf(false) }
 
     LaunchedEffect(query) { viewModel.search(query) }
 
@@ -120,9 +120,7 @@ fun SearchResultsScreen(
     // sight. Keep the list pinned to the top until the user drags it themselves.
     var userScrolled by remember(state.searchedQuery) { mutableStateOf(false) }
     LaunchedEffect(listState) {
-        listState.interactionSource.interactions.collect {
-            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) userScrolled = true
-        }
+        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) userScrolled = true }
     }
     LaunchedEffect(state.results.firstOrNull()?.dedupKey) {
         if (!userScrolled && state.results.isNotEmpty()) listState.scrollToItem(0)
@@ -133,7 +131,7 @@ fun SearchResultsScreen(
             when (event) {
                 is SearchEvent.DownloadStarted -> {
                     selected = null
-                    val r = snackbar.showSnackbar("Downloading: ${event.name}", actionLabel = "View", withDismissAction = true)
+                    val r = snackbar.showSnackbar("Downloading ${event.name}", actionLabel = "View", withDismissAction = true)
                     if (r == SnackbarResult.ActionPerformed) onOpenDownloads()
                 }
                 is SearchEvent.Message -> snackbar.showSnackbar(event.text, withDismissAction = true)
@@ -141,66 +139,49 @@ fun SearchResultsScreen(
         }
     }
 
-    Box(modifier.fillMaxSize().background(colors.materialScheme.background)) {
+    val total = state.sources.size
+    val finished = state.sources.count { it.state != SourceStatus.State.RUNNING }
+
+    Box(modifier.fillMaxSize().background(colors.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // ── Top bar ─────────────────────────────────────────
             Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.materialScheme.onBackground)
-                }
+                SoftIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack, tint = colors.onBackground, size = 38.dp)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = when {
-                            state.isLoading -> "Searching ${state.sources.size} indexes…"
-                            state.fromCache -> "${state.results.size} results · cached"
-                            else -> "${state.results.size} results"
-                        },
-                        style = MaterialTheme.typography.labelSmall, color = colors.textTertiary,
-                    )
-                    Text(
-                        "\"$query\"", style = MaterialTheme.typography.titleLarge,
-                        color = colors.materialScheme.onBackground, fontWeight = FontWeight.Bold,
+                        query, style = MaterialTheme.typography.titleLarge, color = colors.onBackground,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                }
-                IconButton(onClick = { viewModel.refresh() }) {
-                    Icon(Icons.Default.Refresh, "Refresh", tint = colors.textSecondary)
-                }
-                Box {
-                    IconButton(onClick = { sortMenu = true }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, "Sort", tint = colors.accent)
-                    }
-                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        SortOption.entries.forEach { opt ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        opt.label,
-                                        fontWeight = if (opt == state.filters.sort) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (opt == state.filters.sort) colors.accent else colors.materialScheme.onSurface,
-                                    )
-                                },
-                                onClick = { viewModel.setSort(opt); sortMenu = false; scope.launch { listState.scrollToItem(0) } },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ── Live source progress ────────────────────────────
-            if (state.sources.isNotEmpty()) {
-                val total = state.sources.size
-                val finished = state.sources.count { it.state != SourceStatus.State.RUNNING }
-                AnimatedVisibility(state.isLoading) {
-                    LinearProgressIndicator(
-                        progress = { if (total == 0) 0f else finished / total.toFloat() },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(3.dp).clip(RoundedCornerShape(2.dp)),
-                        color = colors.accent, trackColor = colors.materialScheme.surfaceVariant,
+                    Text(
+                        when {
+                            state.isLoading && state.results.isEmpty() -> "Asking $total indexes…"
+                            state.isLoading -> "${state.results.size} results · $finished of $total indexes answered"
+                            state.fromCache -> "${state.results.size} results · from cache"
+                            else -> "${state.results.size} results from $finished indexes"
+                        },
+                        style = MaterialTheme.typography.labelMedium, color = colors.textTertiary, maxLines = 1,
                     )
                 }
+                SoftIconButton(Icons.Rounded.Refresh, "Search again", { viewModel.refresh() }, tint = colors.textSecondary, size = 38.dp, loading = state.isLoading && state.results.isNotEmpty())
+                Spacer(Modifier.width(8.dp))
+                SoftIconButton(Icons.AutoMirrored.Rounded.Sort, "Sort", { showSort = true }, size = 38.dp)
+            }
+
+            // ── Live progress ───────────────────────────────────
+            AnimatedVisibility(state.isLoading && total > 0) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(colors.surfaceVariant)) {
+                    Box(
+                        Modifier.fillMaxWidth(if (total == 0) 0f else (finished / total.toFloat()).coerceIn(0.04f, 1f))
+                            .height(3.dp).clip(RoundedCornerShape(2.dp))
+                            .background(Brush.horizontalGradient(colors.accentGradient)),
+                    )
+                }
+            }
+            if (state.sources.isNotEmpty()) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -212,19 +193,17 @@ fun SearchResultsScreen(
             // ── Filters ─────────────────────────────────────────
             if (state.allResults.isNotEmpty()) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     item {
-                        FilterPill("Seeds ≥ 5", state.filters.minSeeds >= 5) {
-                            viewModel.setMinSeeds(if (state.filters.minSeeds >= 5) 0 else 5)
-                        }
+                        DDChip("Seeds 5+", state.filters.minSeeds >= 5, { viewModel.setMinSeeds(if (state.filters.minSeeds >= 5) 0 else 5) }, Icons.Rounded.ArrowUpward)
                     }
                     items(state.availableCategories, key = { "c" + it.name }) { cat ->
-                        FilterPill("${cat.emoji} ${cat.displayName}", cat in state.filters.categories) { viewModel.toggleCategory(cat) }
+                        DDChip(cat.displayName, cat in state.filters.categories, { viewModel.toggleCategory(cat) }, cat.icon)
                     }
                     items(state.availableQualities.take(6), key = { "q$it" }) { q ->
-                        FilterPill(q, state.filters.quality == q) { viewModel.setQuality(if (state.filters.quality == q) null else q) }
+                        DDChip(q, state.filters.quality == q, { viewModel.setQuality(if (state.filters.quality == q) null else q) })
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -233,32 +212,48 @@ fun SearchResultsScreen(
             // ── Content ─────────────────────────────────────────
             when {
                 state.results.isEmpty() && state.isLoading -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) { items(6) { ShimmerCard() } }
+                    contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) { items(7) { ShimmerBox(Modifier.fillMaxWidth().height(96.dp)) } }
 
-                state.results.isEmpty() && state.error != null -> EmptyState(
-                    "⚠️", "Search failed", state.error ?: "", "Retry",
-                ) { viewModel.refresh() }
+                state.results.isEmpty() && state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(Icons.Rounded.WifiOff, "Search failed", state.error ?: "", action = "Retry", onAction = { viewModel.refresh() })
+                }
 
-                state.results.isEmpty() && state.hasSearched && !state.isLoading -> EmptyState(
-                    "🔍", if (state.allResults.isEmpty()) "No results" else "Nothing matches your filters",
-                    if (state.allResults.isEmpty()) "Try other keywords, or add a Jackett/Prowlarr server in Settings for hundreds more indexes."
-                    else "Clear the filters to see all ${state.allResults.size} results.",
-                    if (state.allResults.isEmpty()) "Try again" else "Clear filters",
-                ) { if (state.allResults.isEmpty()) viewModel.refresh() else viewModel.clearFilters() }
+                state.results.isEmpty() && state.hasSearched && !state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (state.allResults.isEmpty()) {
+                        EmptyState(
+                            Icons.Rounded.SearchOff, "No results",
+                            "Try other keywords, or add a Jackett / Prowlarr server in Settings for hundreds more indexes.",
+                            action = "Try again", onAction = { viewModel.refresh() },
+                        )
+                    } else {
+                        EmptyState(
+                            Icons.Rounded.SearchOff, "Nothing matches your filters",
+                            "Clear the filters to see all ${state.allResults.size} results.",
+                            action = "Clear filters", onAction = { viewModel.clearFilters() },
+                        )
+                    }
+                }
 
                 else -> LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(state.results, key = { it.dedupKey }) { result ->
-                        TorrentResultCard(
+                        ResultCard(
                             result = result,
                             resolving = state.resolvingKey == result.dedupKey,
                             onClick = { selected = result },
                             onQuickDownload = { viewModel.download(result) },
                             modifier = Modifier.animateItem(),
+                        )
+                    }
+                    item {
+                        Text(
+                            "Results come from public indexes. Seeds and sizes are as reported by each site.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.textTertiary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
                         )
                     }
                 }
@@ -268,12 +263,34 @@ fun SearchResultsScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
     }
 
+    // ── Sort sheet ──────────────────────────────────────────
+    if (showSort) {
+        ModalBottomSheet(
+            onDismissRequest = { showSort = false },
+            containerColor = colors.surfaceElevated, shape = DDShapes.sheet,
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+                Text("Sort by", style = MaterialTheme.typography.titleLarge, color = colors.onSurface, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
+                DDCard(Modifier.fillMaxWidth(), shape = DDShapes.group, color = colors.surface) {
+                    SortOption.entries.forEachIndexed { i, opt ->
+                        val on = opt == state.filters.sort
+                        InsetRow(
+                            title = opt.label, titleColor = if (on) colors.accent else null, divider = i < SortOption.entries.lastIndex,
+                            onClick = { viewModel.setSort(opt); showSort = false; scope.launch { listState.scrollToItem(0) } },
+                            trailing = { if (on) Icon(Icons.Rounded.Check, null, tint = colors.accent, modifier = Modifier.size(20.dp)) else Spacer(Modifier.size(20.dp)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     // ── Detail sheet ────────────────────────────────────────
     selected?.let { result ->
         ModalBottomSheet(
             onDismissRequest = { selected = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = colors.materialScheme.surface,
+            containerColor = colors.surfaceElevated, shape = DDShapes.sheet,
         ) {
             ResultDetailSheet(
                 result = result,
@@ -282,7 +299,7 @@ fun SearchResultsScreen(
                 onCopy = {
                     scope.launch {
                         val magnet = viewModel.magnetFor(result)
-                        if (magnet == null) Toast.makeText(context, "No magnet available", Toast.LENGTH_SHORT).show()
+                        if (magnet == null) Toast.makeText(context, "No magnet available for this result", Toast.LENGTH_SHORT).show()
                         else {
                             context.copyToClipboard(magnet)
                             Toast.makeText(context, "Magnet copied", Toast.LENGTH_SHORT).show()
@@ -317,13 +334,12 @@ private fun SourceChip(status: SourceStatus) {
     val colors = DDThemeColors.current
     val (icon, tint, label) = when (status.state) {
         SourceStatus.State.RUNNING -> Triple(null, colors.textTertiary, status.source.displayName)
-        SourceStatus.State.DONE -> Triple(Icons.Default.CheckCircle, colors.success, "${status.source.displayName} ${status.count}")
-        SourceStatus.State.FAILED -> Triple(Icons.Default.ErrorOutline, colors.materialScheme.error, status.source.displayName)
-        SourceStatus.State.TIMEOUT -> Triple(Icons.Default.Timer, colors.warning, status.source.displayName)
+        SourceStatus.State.DONE -> Triple(Icons.Rounded.CheckCircle, colors.success, "${status.source.displayName} · ${status.count}")
+        SourceStatus.State.FAILED -> Triple(Icons.Rounded.ErrorOutline, colors.error, status.source.displayName)
+        SourceStatus.State.TIMEOUT -> Triple(Icons.Rounded.Timer, colors.warning, status.source.displayName)
     }
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(colors.materialScheme.surface)
-            .border(1.dp, colors.cardBorder, RoundedCornerShape(50))
+        Modifier.clip(DDShapes.pill).background(colors.surface).border(1.dp, colors.cardBorder, DDShapes.pill)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -335,24 +351,14 @@ private fun SourceChip(status: SourceStatus) {
 }
 
 @Composable
-private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = DDThemeColors.current
-    Box(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(if (selected) colors.accent else colors.materialScheme.surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    ) {
-        Text(
-            label, style = MaterialTheme.typography.labelMedium,
-            color = if (selected) colors.onAccent else colors.materialScheme.onSurface,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
+private fun healthColor(result: TorrentResult) = when (TorrentHealth.from(result.seeds, result.leeches)) {
+    TorrentHealth.HEALTHY -> DDThemeColors.current.success
+    TorrentHealth.OK -> DDThemeColors.current.warning
+    TorrentHealth.DEAD -> DDThemeColors.current.error
 }
 
 @Composable
-private fun TorrentResultCard(
+private fun ResultCard(
     result: TorrentResult,
     resolving: Boolean,
     onClick: () -> Unit,
@@ -360,79 +366,46 @@ private fun TorrentResultCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = DDThemeColors.current
-    val health = TorrentHealth.from(result.seeds, result.leeches)
-    val healthColor = when (health) {
-        TorrentHealth.HEALTHY -> colors.success
-        TorrentHealth.OK -> colors.warning
-        TorrentHealth.DEAD -> colors.materialScheme.error
-    }
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.materialScheme.surface)
-            .clickable(onClick = onClick).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (result.thumbnailUrl != null) {
-            AsyncImage(
-                model = result.thumbnailUrl, contentDescription = null,
-                modifier = Modifier.size(width = 54.dp, height = 78.dp).clip(RoundedCornerShape(10.dp)),
-                contentScale = ContentScale.Crop,
-            )
-            Spacer(Modifier.width(12.dp))
-        } else {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(healthColor.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) { Text(result.category.emoji, style = MaterialTheme.typography.titleMedium) }
-            Spacer(Modifier.width(12.dp))
-        }
-
-        Column(Modifier.weight(1f)) {
-            Text(
-                result.name, style = MaterialTheme.typography.titleSmall, color = colors.materialScheme.onSurface,
-                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Stat(Icons.Default.SdStorage, result.sizeFormatted.ifBlank { "?" }, colors.textSecondary)
-                Stat(Icons.Default.Upload, "${result.seeds}", healthColor)
-                Stat(Icons.Default.Download, "${result.leeches}", colors.textTertiary)
-                if (result.quality.isNotBlank()) Tag(result.quality, colors.accent)
+    val health = healthColor(result)
+    DDCard(modifier.fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (result.thumbnailUrl != null) {
+                AsyncImage(
+                    model = result.thumbnailUrl, contentDescription = null,
+                    modifier = Modifier.size(width = 52.dp, height = 74.dp).clip(RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                IconTile(result.category.icon, result.category.tint, size = 44.dp, corner = 13.dp)
             }
-            Spacer(Modifier.height(5.dp))
-            Text(
-                buildString {
-                    append(result.foundOn.take(3).joinToString(" · ").ifBlank { result.source.displayName })
-                    if (result.foundOn.size > 3) append(" +${result.foundOn.size - 3}")
-                    if (result.uploadDate.isNotBlank()) append("  •  ${result.uploadDate.take(10)}")
-                },
-                style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Spacer(Modifier.width(12.dp))
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    result.name, style = MaterialTheme.typography.titleSmall, color = colors.onSurface,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(7.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Pill(result.sizeFormatted.ifBlank { "? size" }, colors.textSecondary)
+                    Pill("${result.seeds}", health, icon = Icons.Rounded.ArrowUpward)
+                    Pill("${result.leeches}", colors.textTertiary, icon = Icons.Rounded.ArrowDownward)
+                    if (result.quality.isNotBlank()) Pill(result.quality, colors.accent)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    buildString {
+                        append(result.foundOn.take(3).joinToString(" · ").ifBlank { result.source.displayName })
+                        if (result.foundOn.size > 3) append(" +${result.foundOn.size - 3}")
+                        if (result.uploadDate.isNotBlank()) append("  ·  ${result.uploadDate.take(10)}")
+                    },
+                    style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+            SoftIconButton(Icons.Rounded.Download, "Download", onQuickDownload, size = 42.dp, loading = resolving)
         }
-
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(colors.accent.copy(alpha = 0.14f))
-                .clickable(enabled = !resolving, onClick = onQuickDownload),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (resolving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.accent)
-            else Icon(Icons.Default.Download, "Download", tint = colors.accent, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-@Composable
-private fun Stat(icon: ImageVector, text: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(13.dp))
-        Text(text, style = MaterialTheme.typography.labelSmall, color = color)
-    }
-}
-
-@Composable
-private fun Tag(text: String, color: Color) {
-    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.15f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-        Text(text, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -446,115 +419,67 @@ private fun ResultDetailSheet(
     onShare: () -> Unit,
 ) {
     val colors = DDThemeColors.current
+    val health = healthColor(result)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp).animateContentSize()) {
         Row(verticalAlignment = Alignment.Top) {
             if (result.thumbnailUrl != null) {
                 AsyncImage(
                     result.thumbnailUrl, null,
-                    Modifier.size(width = 80.dp, height = 116.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop,
+                    Modifier.size(width = 84.dp, height = 122.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop,
                 )
-                Spacer(Modifier.width(14.dp))
+            } else {
+                IconTile(result.category.icon, result.category.tint, size = 60.dp, corner = 18.dp)
             }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(result.name, style = MaterialTheme.typography.titleMedium, color = colors.materialScheme.onSurface, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("${result.category.emoji} ${result.category.displayName}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(result.name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(result.category.displayName, result.category.tint, icon = result.category.icon)
+                    if (result.quality.isNotBlank()) Pill(result.quality, colors.accent)
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Metric("Size", result.sizeFormatted.ifBlank { "?" })
-            Metric("Seeders", "${result.seeds}")
-            Metric("Leechers", "${result.leeches}")
-            if (result.quality.isNotBlank()) Metric("Quality", result.quality)
+
+        Spacer(Modifier.height(18.dp))
+        DDCard(Modifier.fillMaxWidth(), shape = DDShapes.group, color = colors.surface) {
+            Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Metric("Size", result.sizeFormatted.ifBlank { "?" }, colors.onSurface, Modifier.weight(1f))
+                Metric("Seeders", "${result.seeds}", health, Modifier.weight(1f))
+                Metric("Leechers", "${result.leeches}", colors.onSurface, Modifier.weight(1f))
+                Metric("Indexes", "${result.foundOn.size.coerceAtLeast(1)}", colors.onSurface, Modifier.weight(1f))
+            }
         }
+
         Spacer(Modifier.height(16.dp))
-        Text("Found on", style = MaterialTheme.typography.labelMedium, color = colors.textTertiary)
-        Spacer(Modifier.height(6.dp))
+        Text("FOUND ON", style = MaterialTheme.typography.labelMedium, color = colors.textTertiary)
+        Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            result.foundOn.ifEmpty { listOf(result.source.displayName) }.forEach { Tag(it, colors.textSecondary) }
+            result.foundOn.ifEmpty { listOf(result.source.displayName) }.forEach { Pill(it, colors.textSecondary) }
+            if (result.origin.isNotBlank()) Pill("via ${result.origin}", colors.textTertiary)
         }
         if (result.uploadDate.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            Text("Uploaded ${result.uploadDate}", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text("Uploaded ${result.uploadDate}", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
         }
-        Spacer(Modifier.height(22.dp))
 
-        Button(
-            onClick = { onDownload(false) }, enabled = !resolving,
-            modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-        ) {
-            if (resolving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.onAccent)
-            else {
-                Icon(Icons.Default.Download, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Download", fontWeight = FontWeight.Bold)
-            }
-        }
+        Spacer(Modifier.height(22.dp))
+        PrimaryButton("Download", { onDownload(false) }, Modifier.fillMaxWidth(), enabled = !resolving, loading = resolving, icon = Icons.Rounded.Download)
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = { onDownload(true) }, enabled = !resolving,
-            modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp),
-        ) {
-            Icon(Icons.Default.PlayCircle, null, tint = colors.accent)
-            Spacer(Modifier.width(8.dp))
-            Text("Download in order (watch while downloading)", color = colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        SecondaryButton("Download in order · watch while it loads", { onDownload(true) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayCircle, enabled = !resolving)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                Icon(Icons.Default.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Copy magnet")
-            }
-            OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
-                Icon(Icons.Default.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share")
-            }
+            SecondaryButton("Copy magnet", onCopy, Modifier.weight(1f), icon = Icons.Rounded.ContentCopy, tint = colors.textSecondary)
+            SecondaryButton("Share", onShare, Modifier.weight(1f), icon = Icons.Rounded.Share, tint = colors.textSecondary)
         }
     }
 }
 
 @Composable
-private fun Metric(label: String, value: String) {
+private fun Metric(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
     val colors = DDThemeColors.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, color = colors.materialScheme.onSurface, fontWeight = FontWeight.Bold)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, color = valueColor, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
     }
-}
-
-@Composable
-private fun EmptyState(emoji: String, title: String, body: String, action: String, onAction: () -> Unit) {
-    val colors = DDThemeColors.current
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(emoji, style = MaterialTheme.typography.displayMedium)
-            Spacer(Modifier.height(14.dp))
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.materialScheme.onBackground)
-            Spacer(Modifier.height(8.dp))
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-            Spacer(Modifier.height(22.dp))
-            Button(
-                onClick = onAction, shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-            ) { Text(action, fontWeight = FontWeight.Bold) }
-        }
-    }
-}
-
-@Composable
-private fun ShimmerCard() {
-    val colors = DDThemeColors.current
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val x by transition.animateFloat(
-        0f, 1200f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "shimmerX",
-    )
-    val brush = Brush.linearGradient(
-        listOf(
-            colors.materialScheme.surface,
-            colors.materialScheme.surfaceVariant.copy(alpha = 0.6f),
-            colors.materialScheme.surface,
-        ),
-        start = Offset(x - 400f, 0f), end = Offset(x, 0f),
-    )
-    Box(Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(18.dp)).background(brush))
 }

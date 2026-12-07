@@ -541,7 +541,8 @@ class InternetArchiveProvider @Inject constructor(
     override val source = TorrentSource.INTERNET_ARCHIVE
 
     override suspend fun search(query: String): List<TorrentResult> {
-        val q = "($query) AND mediatype:(movies OR audio OR texts OR software OR image)".urlEncode()
+        // Only items that actually ship a torrent file, otherwise the download would 404.
+        val q = "($query) AND mediatype:(movies OR audio OR texts OR software OR image) AND format:(\"Archive BitTorrent\")".urlEncode()
         val url = "https://archive.org/advancedsearch.php?q=$q" +
             "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=item_size&fl%5B%5D=downloads&fl%5B%5D=mediatype&fl%5B%5D=year" +
             "&sort%5B%5D=downloads+desc&rows=40&page=1&output=json"

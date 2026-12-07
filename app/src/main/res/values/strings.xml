@@ -36,6 +36,6 @@
     <string name="settings_about">About</string>
 
     <!-- About -->
-    <string name="version">Version 1.0.0</string>
+    <string name="version">Version 2.0.0</string>
     <string name="disclaimer">DD is a tool for downloading legal content via BitTorrent protocol. Users are responsible for ensuring they have the right to download the content they access.</string>
 </resources>

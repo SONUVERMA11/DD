@@ -1,285 +1,195 @@
 package com.sonu.dd.feature.splash
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonu.dd.core.ui.theme.DDThemeColors
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.random.Random
 
-data class SplashParticle(
-    val x: Float, val y: Float,
-    val radius: Float, val alpha: Float,
-    val speed: Float, val angle: Float,
-    val color: Int // 0 = accent, 1 = secondary
-)
-
+/**
+ * Launch screen: slow-drifting colour wash, a gradient app mark that springs in,
+ * the name letter-spaced into place and a thin capsule progress. 1.5 s in total.
+ */
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
     val colors = DDThemeColors.current
-    var logoVisible by remember { mutableStateOf(false) }
-    var taglineVisible by remember { mutableStateOf(false) }
-    var brandingVisible by remember { mutableStateOf(false) }
-    var ringVisible by remember { mutableStateOf(false) }
-
-    // Particles
-    val particles = remember {
-        List(80) {
-            SplashParticle(
-                x = 0.5f + (Random.nextFloat() - 0.5f) * 0.1f,
-                y = 0.5f + (Random.nextFloat() - 0.5f) * 0.1f,
-                radius = Random.nextFloat() * 5f + 1f,
-                alpha = Random.nextFloat() * 0.8f + 0.2f,
-                speed = Random.nextFloat() * 4f + 1.5f,
-                angle = Random.nextFloat() * 360f,
-                color = if (Random.nextFloat() > 0.6f) 1 else 0
-            )
-        }
-    }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "splash")
-    val particleTime by infiniteTransition.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(4000, easing = LinearEasing)),
-        label = "pt"
-    )
-    val ringRotation by infiniteTransition.animateFloat(
-        0f, 360f,
-        infiniteRepeatable(tween(6000, easing = LinearEasing)),
-        label = "ring"
-    )
-    val pulseScale by infiniteTransition.animateFloat(
-        0.95f, 1.05f,
-        infiniteRepeatable(tween(1200), RepeatMode.Reverse),
-        label = "pulse"
-    )
+    var markVisible by remember { mutableStateOf(false) }
+    var textVisible by remember { mutableStateOf(false) }
+    var footerVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(200)
-        ringVisible = true
-        delay(400)
-        logoVisible = true
-        delay(500)
-        taglineVisible = true
-        delay(400)
-        brandingVisible = true
-        delay(1500)
+        delay(80)
+        markVisible = true
+        delay(380)
+        textVisible = true
+        delay(250)
+        footerVisible = true
+        delay(850)
         onFinished()
     }
 
-    val logoScale by animateFloatAsState(
-        if (logoVisible) 1f else 0.1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "ls"
+    val drift = rememberInfiniteTransition(label = "drift")
+    val t by drift.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "t")
+    val sweep by drift.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "sweep")
+    val shine by drift.animateFloat(-1.2f, 2.2f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing)), label = "shine")
+
+    val markScale by animateFloatAsState(
+        if (markVisible) 1f else 0.6f,
+        spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 260f), label = "ms",
     )
-    val logoAlpha by animateFloatAsState(if (logoVisible) 1f else 0f, tween(600), label = "la")
-    val taglineAlpha by animateFloatAsState(if (taglineVisible) 1f else 0f, tween(500), label = "ta")
-    val brandingAlpha by animateFloatAsState(if (brandingVisible) 1f else 0f, tween(600), label = "ba")
-    val ringAlpha by animateFloatAsState(if (ringVisible) 0.6f else 0f, tween(1000), label = "ra")
-    val ringScale by animateFloatAsState(
-        if (ringVisible) 1f else 0.3f,
-        spring(dampingRatio = 0.6f, stiffness = 100f),
-        label = "rs"
-    )
+    val markAlpha by animateFloatAsState(if (markVisible) 1f else 0f, tween(450), label = "ma")
+    val textAlpha by animateFloatAsState(if (textVisible) 1f else 0f, tween(600), label = "ta")
+    val textRise by animateFloatAsState(if (textVisible) 0f else 14f, tween(600, easing = FastOutSlowInEasing), label = "tr")
+    val letterSpacing by animateFloatAsState(if (textVisible) -0.5f else 6f, tween(900, easing = FastOutSlowInEasing), label = "ls")
+    val footerAlpha by animateFloatAsState(if (footerVisible) 1f else 0f, tween(600), label = "fa")
 
-    val accentColor = colors.accent
-    val secondaryColor = Color(0xFF6C63FF)
+    val accent = colors.accent
+    val secondary = colors.accentSecondary
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        colors.materialScheme.background,
-                        colors.materialScheme.background,
-                        Color(0xFF050810)
-                    ),
-                    radius = 1200f
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        // Background glow blobs
-        Canvas(Modifier.fillMaxSize().blur(80.dp)) {
-            // Accent glow
-            drawCircle(
-                color = accentColor.copy(alpha = 0.08f),
-                radius = 300f,
-                center = Offset(size.width * 0.3f, size.height * 0.4f)
-            )
-            // Secondary glow
-            drawCircle(
-                color = secondaryColor.copy(alpha = 0.06f),
-                radius = 250f,
-                center = Offset(size.width * 0.7f, size.height * 0.6f)
-            )
-        }
-
-        // Particle burst from center
-        Canvas(Modifier.fillMaxSize().alpha(logoAlpha)) {
-            particles.forEach { p ->
-                val dist = p.speed * particleTime * 220f
-                val rad = Math.toRadians(p.angle.toDouble())
-                val px = size.width * p.x + dist * cos(rad).toFloat()
-                val py = size.height * p.y + dist * sin(rad).toFloat()
-                val alpha = (p.alpha * (1f - particleTime * 0.8f)).coerceIn(0f, 1f)
-                val particleColor = if (p.color == 0) accentColor else secondaryColor
+    Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
+        // Soft colour wash drifting behind everything
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val a = t * 2f * Math.PI.toFloat()
+            fun blob(color: Color, cx: Float, cy: Float, r: Float, alpha: Float) {
                 drawCircle(
-                    color = particleColor.copy(alpha = alpha),
-                    radius = p.radius * (1f - particleTime * 0.4f),
-                    center = Offset(px, py)
+                    brush = Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), center = Offset(cx, cy), radius = r),
+                    radius = r, center = Offset(cx, cy),
                 )
             }
+            blob(accent, w * 0.3f + cos(a) * w * 0.08f, h * 0.35f + sin(a) * h * 0.05f, w * 0.75f, if (colors.isDark) 0.28f else 0.18f)
+            blob(secondary, w * 0.78f + cos(a + 2f) * w * 0.07f, h * 0.62f + sin(a + 2f) * h * 0.05f, w * 0.65f, if (colors.isDark) 0.22f else 0.14f)
+            blob(accent, w * 0.6f + sin(a * 0.7f) * w * 0.1f, h * 0.9f, w * 0.5f, if (colors.isDark) 0.14f else 0.08f)
         }
 
-        // Rotating ring
-        Canvas(
-            Modifier
-                .size(200.dp)
-                .scale(ringScale)
-                .alpha(ringAlpha)
-        ) {
-            rotate(ringRotation) {
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.8f),
-                            secondaryColor.copy(alpha = 0.4f),
-                            Color.Transparent,
-                            Color.Transparent,
-                            accentColor.copy(alpha = 0.8f)
-                        )
-                    ),
-                    startAngle = 0f,
-                    sweepAngle = 270f,
-                    useCenter = false,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                    topLeft = Offset.Zero,
-                    size = size
-                )
-            }
-        }
-
-        // Inner glow circle
-        Canvas(
-            Modifier
-                .size(160.dp)
-                .scale(pulseScale * logoScale)
-                .alpha(logoAlpha * 0.15f)
-        ) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(accentColor, Color.Transparent),
-                    radius = size.minDimension / 2
-                )
-            )
-        }
-
-        // Content
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 48.dp)
-        ) {
-            // Logo DD
-            Text(
-                text = "DD",
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 72.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-3).sp
-                ),
-                color = accentColor,
-                modifier = Modifier
-                    .scale(logoScale)
-                    .alpha(logoAlpha)
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            // Full name
-            Text(
-                text = "Deep Downloader",
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.materialScheme.onBackground,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.alpha(logoAlpha)
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            // Tagline
-            Text(
-                text = "Download Smarter, Deeper.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = accentColor.copy(alpha = 0.8f),
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.alpha(taglineAlpha)
-            )
-
-            Spacer(Modifier.height(40.dp))
-
-            // Loading indicator
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // App mark
             Box(
-                modifier = Modifier
-                    .alpha(taglineAlpha)
-                    .width(120.dp)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.materialScheme.surface)
+                Modifier
+                    .scale(markScale)
+                    .alpha(markAlpha)
+                    .size(112.dp)
+                    .shadow(28.dp, RoundedCornerShape(32.dp), ambientColor = accent.copy(alpha = 0.5f), spotColor = accent.copy(alpha = 0.6f))
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(Brush.linearGradient(listOf(accent, secondary), start = Offset(0f, 0f), end = Offset(300f, 340f)))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(32.dp)),
+                contentAlignment = Alignment.Center,
             ) {
-                val loadProgress by infiniteTransition.animateFloat(
-                    0f, 1f,
-                    infiniteRepeatable(tween(1200, easing = LinearEasing)),
-                    label = "load"
-                )
+                // Moving highlight
                 Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(loadProgress)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(accentColor, secondaryColor)
-                            )
-                        )
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent),
+                            start = Offset(shine * 300f, 0f), end = Offset(shine * 300f + 140f, 340f),
+                        ),
+                    ),
                 )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "DD", color = Color.White,
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-3).sp),
+                    )
+                    Icon(
+                        Icons.Rounded.ArrowDownward, null, tint = Color.White.copy(alpha = 0.95f),
+                        modifier = Modifier.size(22.dp).offset(x = (-2).dp, y = (-6).dp),
+                    )
+                }
             }
 
-            Spacer(Modifier.height(60.dp))
+            Spacer(Modifier.height(30.dp))
 
-            // Branding
             Text(
-                text = "Made with ❤\uFE0F by Sonu Verma",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary.copy(alpha = 0.7f),
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.alpha(brandingAlpha)
+                "Deep Downloader",
+                style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = letterSpacing.sp),
+                color = colors.onBackground,
+                modifier = Modifier.alpha(textAlpha).offset(y = textRise.dp),
             )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Every index. One search.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.textSecondary,
+                modifier = Modifier.alpha(textAlpha).offset(y = textRise.dp),
+            )
+
+            Spacer(Modifier.height(44.dp))
+
+            // Capsule progress
+            Box(
+                Modifier.alpha(footerAlpha).width(132.dp).height(4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(colors.surfaceVariant),
+            ) {
+                Box(
+                    Modifier.fillMaxHeight().fillMaxWidth(0.4f).offset(x = (132 * sweep).dp).clip(RoundedCornerShape(2.dp))
+                        .background(Brush.horizontalGradient(listOf(accent, secondary))),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Starting the download engine",
+                style = MaterialTheme.typography.labelMedium, color = colors.textTertiary,
+                modifier = Modifier.alpha(footerAlpha),
+            )
+        }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp).alpha(footerAlpha),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text("Made by Sonu Verma", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+            Text("Free · open source · no ads", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
         }
     }
 }

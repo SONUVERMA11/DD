@@ -99,7 +99,7 @@ class DownloadForegroundService : Service() {
         return NotificationCompat.Builder(this, DDApplication.CHANNEL_DOWNLOADS)
             .setContentTitle(title)
             .setContentText(text)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(com.sonu.dd.R.drawable.ic_stat_dd)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

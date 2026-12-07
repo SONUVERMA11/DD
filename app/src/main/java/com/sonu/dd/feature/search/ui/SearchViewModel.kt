@@ -6,6 +6,7 @@ import com.sonu.dd.core.data.db.SearchHistoryDao
 import com.sonu.dd.core.domain.model.TorrentCategory
 import com.sonu.dd.core.domain.model.TorrentResult
 import com.sonu.dd.core.download.DownloadManager
+import com.sonu.dd.core.util.userMessage
 import com.sonu.dd.feature.search.data.SourceStatus
 import com.sonu.dd.feature.search.data.TorrentSearchAggregator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -113,7 +114,7 @@ class SearchViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _uiState.update { it.copy(isLoading = false, error = e.message ?: "Search failed") }
+                _uiState.update { it.copy(isLoading = false, error = e.userMessage()) }
             }
         }
     }
@@ -161,12 +162,12 @@ class SearchViewModel @Inject constructor(
             try {
                 val link = searchAggregator.resolveLink(result)
                 if (link.isNullOrBlank()) {
-                    _events.send(SearchEvent.Message("Couldn't get a magnet link from ${result.source.displayName}. Try another result."))
+                    _events.send(SearchEvent.Message("${result.source.displayName} didn't give a magnet link for this one. Try another result."))
                     return@launch
                 }
                 downloadManager.add(link, result.name, result.size, result.source, sequential)
                     .onSuccess { _events.send(SearchEvent.DownloadStarted(result.name)) }
-                    .onFailure { _events.send(SearchEvent.Message("Couldn't start: ${it.message}")) }
+                    .onFailure { _events.send(SearchEvent.Message("Couldn't start: ${it.userMessage()}")) }
             } finally {
                 _uiState.update { it.copy(resolvingKey = null) }
             }
