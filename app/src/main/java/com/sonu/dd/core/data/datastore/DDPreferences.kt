@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sonu.dd.core.ui.theme.DDTheme
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -125,7 +126,7 @@ class DDPreferences @Inject constructor(
     }
 
     val simultaneousDownloadsFlow: Flow<Int> = dataStore.data.map { prefs ->
-        prefs[SIMULTANEOUS_DOWNLOADS] ?: 2
+        prefs[SIMULTANEOUS_DOWNLOADS] ?: 3
     }
 
     val speedLimitFlow: Flow<Long> = dataStore.data.map { prefs ->
@@ -161,7 +162,7 @@ class DDPreferences @Inject constructor(
     }
 
     suspend fun setSimultaneousDownloads(count: Int) {
-        dataStore.edit { it[SIMULTANEOUS_DOWNLOADS] = count.coerceIn(1, 4) }
+        dataStore.edit { it[SIMULTANEOUS_DOWNLOADS] = count.coerceIn(1, 8) }
     }
 
     suspend fun setSpeedLimit(limit: Long) {
@@ -188,17 +189,50 @@ class DDPreferences @Inject constructor(
     private val PEX_ENABLED = booleanPreferencesKey("pex_enabled")
     private val ANONYMOUS_MODE = booleanPreferencesKey("anonymous_mode")
 
-    // Source toggles
-    private val SOURCE_YTS = booleanPreferencesKey("source_yts")
-    private val SOURCE_1337X = booleanPreferencesKey("source_1337x")
-    private val SOURCE_TPB = booleanPreferencesKey("source_tpb")
-    private val SOURCE_EZTV = booleanPreferencesKey("source_eztv")
-    private val SOURCE_NYAA = booleanPreferencesKey("source_nyaa")
-    private val SOURCE_ACADEMIC = booleanPreferencesKey("source_academic")
-    private val SOURCE_TORRENT_GALAXY = booleanPreferencesKey("source_torrent_galaxy")
-    private val SOURCE_LIME_TORRENTS = booleanPreferencesKey("source_lime_torrents")
-    private val SOURCE_SOLID_TORRENTS = booleanPreferencesKey("source_solid_torrents")
-    private val SOURCE_BITSEARCH = booleanPreferencesKey("source_bitsearch")
+    // Source toggles — stored as the set of *disabled* source names so new sources default on
+    private val DISABLED_SOURCES = stringSetPreferencesKey("disabled_sources")
+    // Torznab endpoints (Jackett / Prowlarr), one per line: "name|url|apikey"
+    private val TORZNAB_ENDPOINTS = stringPreferencesKey("torznab_endpoints")
+    private val SEARCH_TIMEOUT_SEC = intPreferencesKey("search_timeout_sec")
+    private val SECURE_DNS = booleanPreferencesKey("secure_dns")
+
+    // Speed / engine
+    private val DOWNLOAD_LIMIT_KB = intPreferencesKey("download_limit_kb") // 0 = unlimited
+    private val UPLOAD_LIMIT_KB = intPreferencesKey("upload_limit_kb") // 0 = unlimited
+    private val MAX_CONNECTIONS = intPreferencesKey("max_connections")
+    private val EXTRA_TRACKERS = booleanPreferencesKey("extra_trackers")
+    private val SEQUENTIAL_DEFAULT = booleanPreferencesKey("sequential_default")
+    private val WIFI_ONLY = booleanPreferencesKey("wifi_only")
+    private val SEED_AFTER_DONE = booleanPreferencesKey("seed_after_done")
+
+    val disabledSourcesFlow: Flow<Set<String>> = dataStore.data.map { it[DISABLED_SOURCES] ?: emptySet() }
+    val torznabEndpointsFlow: Flow<String> = dataStore.data.map { it[TORZNAB_ENDPOINTS] ?: "" }
+    val searchTimeoutSecFlow: Flow<Int> = dataStore.data.map { it[SEARCH_TIMEOUT_SEC] ?: 12 }
+    val secureDnsFlow: Flow<Boolean> = dataStore.data.map { it[SECURE_DNS] ?: true }
+    val downloadLimitKbFlow: Flow<Int> = dataStore.data.map { it[DOWNLOAD_LIMIT_KB] ?: 0 }
+    val uploadLimitKbFlow: Flow<Int> = dataStore.data.map { it[UPLOAD_LIMIT_KB] ?: 0 }
+    val maxConnectionsFlow: Flow<Int> = dataStore.data.map { it[MAX_CONNECTIONS] ?: 500 }
+    val extraTrackersFlow: Flow<Boolean> = dataStore.data.map { it[EXTRA_TRACKERS] ?: true }
+    val sequentialDefaultFlow: Flow<Boolean> = dataStore.data.map { it[SEQUENTIAL_DEFAULT] ?: false }
+    val wifiOnlyFlow: Flow<Boolean> = dataStore.data.map { it[WIFI_ONLY] ?: false }
+    val seedAfterDoneFlow: Flow<Boolean> = dataStore.data.map { it[SEED_AFTER_DONE] ?: false }
+
+    suspend fun setSourceEnabled(sourceName: String, enabled: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[DISABLED_SOURCES] ?: emptySet()
+            prefs[DISABLED_SOURCES] = if (enabled) current - sourceName else current + sourceName
+        }
+    }
+    suspend fun setTorznabEndpoints(value: String) { dataStore.edit { it[TORZNAB_ENDPOINTS] = value } }
+    suspend fun setSearchTimeoutSec(value: Int) { dataStore.edit { it[SEARCH_TIMEOUT_SEC] = value.coerceIn(5, 30) } }
+    suspend fun setSecureDns(value: Boolean) { dataStore.edit { it[SECURE_DNS] = value } }
+    suspend fun setDownloadLimitKb(value: Int) { dataStore.edit { it[DOWNLOAD_LIMIT_KB] = value.coerceAtLeast(0) } }
+    suspend fun setUploadLimitKb(value: Int) { dataStore.edit { it[UPLOAD_LIMIT_KB] = value.coerceAtLeast(0) } }
+    suspend fun setMaxConnections(value: Int) { dataStore.edit { it[MAX_CONNECTIONS] = value.coerceIn(50, 2000) } }
+    suspend fun setExtraTrackers(value: Boolean) { dataStore.edit { it[EXTRA_TRACKERS] = value } }
+    suspend fun setSequentialDefault(value: Boolean) { dataStore.edit { it[SEQUENTIAL_DEFAULT] = value } }
+    suspend fun setWifiOnly(value: Boolean) { dataStore.edit { it[WIFI_ONLY] = value } }
+    suspend fun setSeedAfterDone(value: Boolean) { dataStore.edit { it[SEED_AFTER_DONE] = value } }
 
     val vpnReminderFlow: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[VPN_REMINDER] ?: true
@@ -232,17 +266,6 @@ class DDPreferences @Inject constructor(
         prefs[ANONYMOUS_MODE] ?: false
     }
 
-    val sourceYtsFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_YTS] ?: true }
-    val source1337xFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_1337X] ?: true }
-    val sourceTpbFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_TPB] ?: true }
-    val sourceEztvFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_EZTV] ?: true }
-    val sourceNyaaFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_NYAA] ?: true }
-    val sourceAcademicFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_ACADEMIC] ?: true }
-    val sourceTorrentGalaxyFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_TORRENT_GALAXY] ?: true }
-    val sourceLimeTorrentsFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_LIME_TORRENTS] ?: true }
-    val sourceSolidTorrentsFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_SOLID_TORRENTS] ?: true }
-    val sourceBitsearchFlow: Flow<Boolean> = dataStore.data.map { prefs -> prefs[SOURCE_BITSEARCH] ?: true }
-
     suspend fun setVpnReminder(enabled: Boolean) { dataStore.edit { it[VPN_REMINDER] = enabled } }
     suspend fun setProxyEnabled(enabled: Boolean) { dataStore.edit { it[PROXY_ENABLED] = enabled } }
     suspend fun setProxyHost(host: String) { dataStore.edit { it[PROXY_HOST] = host } }
@@ -251,17 +274,6 @@ class DDPreferences @Inject constructor(
     suspend fun setDhtEnabled(enabled: Boolean) { dataStore.edit { it[DHT_ENABLED] = enabled } }
     suspend fun setPexEnabled(enabled: Boolean) { dataStore.edit { it[PEX_ENABLED] = enabled } }
     suspend fun setAnonymousMode(enabled: Boolean) { dataStore.edit { it[ANONYMOUS_MODE] = enabled } }
-
-    suspend fun setSourceYts(enabled: Boolean) { dataStore.edit { it[SOURCE_YTS] = enabled } }
-    suspend fun setSource1337x(enabled: Boolean) { dataStore.edit { it[SOURCE_1337X] = enabled } }
-    suspend fun setSourceTpb(enabled: Boolean) { dataStore.edit { it[SOURCE_TPB] = enabled } }
-    suspend fun setSourceEztv(enabled: Boolean) { dataStore.edit { it[SOURCE_EZTV] = enabled } }
-    suspend fun setSourceNyaa(enabled: Boolean) { dataStore.edit { it[SOURCE_NYAA] = enabled } }
-    suspend fun setSourceAcademic(enabled: Boolean) { dataStore.edit { it[SOURCE_ACADEMIC] = enabled } }
-    suspend fun setSourceTorrentGalaxy(enabled: Boolean) { dataStore.edit { it[SOURCE_TORRENT_GALAXY] = enabled } }
-    suspend fun setSourceLimeTorrents(enabled: Boolean) { dataStore.edit { it[SOURCE_LIME_TORRENTS] = enabled } }
-    suspend fun setSourceSolidTorrents(enabled: Boolean) { dataStore.edit { it[SOURCE_SOLID_TORRENTS] = enabled } }
-    suspend fun setSourceBitsearch(enabled: Boolean) { dataStore.edit { it[SOURCE_BITSEARCH] = enabled } }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // Notifications

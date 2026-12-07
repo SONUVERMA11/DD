@@ -2,7 +2,7 @@ name: Build DD APK
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, 'feat/**' ]
     tags:
       - 'v*'
   pull_request:
@@ -92,11 +92,12 @@ jobs:
             Download Smarter, Deeper.
 
             ### What's in this release
-            - Full torrent search across 10 sources
-            - Blazing fast downloads with custom speedometer
-            - 5 beautiful themes
-            - Format conversion support
-            - Gallery auto-save
+            - Searches 11 built-in indexes (40+ trackers) plus your Jackett / Prowlarr (500+ indexers) at once, results stream in live
+            - Tuned libtorrent engine: 500 connections, ~100 extra public trackers, DHT/UPnP/uTP
+            - Downloads keep running in the background and resume after restarts
+            - Download in order (watch while downloading), magnet / .torrent opening, speed limits, Wi-Fi only
+            - Secure DNS and proxy support to get past blocked sites
+            - 5 themes
 
             ### Downloads
             - **Release APK**: Optimized, minified build

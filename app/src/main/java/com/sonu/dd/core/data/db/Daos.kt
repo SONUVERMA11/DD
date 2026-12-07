@@ -13,6 +13,9 @@ interface SearchCacheDao {
     @Query("SELECT * FROM search_cache WHERE `query` = :query AND cachedAt > :minTime ORDER BY seeds DESC")
     suspend fun getCachedResults(query: String, minTime: Long): List<SearchCacheEntity>
 
+    @Query("DELETE FROM search_cache WHERE `query` = :query")
+    suspend fun clearQuery(query: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(results: List<SearchCacheEntity>)
 
@@ -28,8 +31,23 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads ORDER BY addedTimestamp DESC")
     fun getAllDownloads(): Flow<List<DownloadEntity>>
 
-    @Query("SELECT * FROM downloads WHERE status IN ('DOWNLOADING', 'METADATA', 'QUEUED', 'PAUSED')")
+    @Query("SELECT * FROM downloads WHERE status IN ('DOWNLOADING', 'METADATA', 'CHECKING', 'QUEUED', 'PAUSED')")
     fun getActiveDownloads(): Flow<List<DownloadEntity>>
+
+    @Query("SELECT * FROM downloads WHERE status NOT IN ('COMPLETED', 'FAILED')")
+    suspend fun getUnfinishedDownloads(): List<DownloadEntity>
+
+    @Query("UPDATE downloads SET userPaused = :paused WHERE id = :id")
+    suspend fun setUserPaused(id: String, paused: Boolean)
+
+    @Query("UPDATE downloads SET name = :name, totalSize = :totalSize WHERE id = :id")
+    suspend fun updateMeta(id: String, name: String, totalSize: Long)
+
+    @Query("UPDATE downloads SET filePath = :filePath, completedTimestamp = :completedAt WHERE id = :id")
+    suspend fun markCompleted(id: String, filePath: String, completedAt: Long)
+
+    @Query("UPDATE downloads SET sequential = :sequential WHERE id = :id")
+    suspend fun setSequential(id: String, sequential: Boolean)
 
     @Query("SELECT * FROM downloads WHERE status = 'COMPLETED'")
     fun getCompletedDownloads(): Flow<List<DownloadEntity>>

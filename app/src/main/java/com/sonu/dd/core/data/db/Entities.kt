@@ -3,9 +3,12 @@ package com.sonu.dd.core.data.db
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "search_cache")
+/** Search cache keyed by (query, result) so the same torrent can be cached for many queries. */
+@Entity(tableName = "search_cache", primaryKeys = ["query", "dedupKey"])
 data class SearchCacheEntity(
-    @PrimaryKey val infoHash: String,
+    val query: String,
+    val dedupKey: String,
+    val infoHash: String,
     val name: String,
     val size: Long,
     val sizeFormatted: String,
@@ -17,10 +20,16 @@ data class SearchCacheEntity(
     val category: String,
     val uploadDate: String,
     val thumbnailUrl: String?,
-    val query: String,
+    val detailUrl: String?,
+    val foundOn: String,
+    val origin: String,
     val cachedAt: Long = System.currentTimeMillis()
 )
 
+/**
+ * A download. [id] is the lowercase v1 info-hash, which also deduplicates downloads
+ * and lets the engine match resume data on restart.
+ */
 @Entity(tableName = "downloads")
 data class DownloadEntity(
     @PrimaryKey val id: String,
@@ -35,6 +44,9 @@ data class DownloadEntity(
     val selectedFormat: String,
     val addedTimestamp: Long,
     val completedTimestamp: Long? = null,
+    val savePath: String = "",
+    val sequential: Boolean = false,
+    val userPaused: Boolean = false,
 )
 
 @Entity(tableName = "library_items")

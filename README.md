@@ -31,7 +31,7 @@
 
 ## 🎯 What is DD?
 
-**DD (Deep Downloader)** is a powerful, privacy-first Android torrent search & download client built entirely in **Kotlin** with **Jetpack Compose**. It aggregates results from **16 torrent search engines** in parallel, displays them with a beautiful dark UI, and manages downloads with a real-time speedometer gauge.
+**DD (Deep Downloader)** is a powerful, privacy-first Android torrent search & download client built entirely in **Kotlin** with **Jetpack Compose**. It searches **11 built-in indexes (covering 40+ trackers)** plus **any Jackett / Prowlarr server (500+ more indexers)** at the same time, streams results in as each one answers, and downloads with a tuned libtorrent engine that keeps going in the background. 100% free — no paid APIs or servers.
 
 > **⚠️ Disclaimer:** DD is a search aggregator and download manager. Users are responsible for ensuring they comply with applicable copyright laws in their jurisdiction.
 
@@ -39,39 +39,49 @@
 
 ## ✨ Features
 
-### 🔍 Search — 16 Engines, One Tap
+### 🔍 Search — every index at once
 
-| Engine | Type | Category |
-|--------|------|----------|
-| **YTS** | REST API | HD Movies |
-| **1337x** | Scraper | General |
-| **The Pirate Bay** | REST API | Everything |
-| **EZTV** | Scraper | TV Shows |
-| **Nyaa.si** | Scraper | Anime |
-| **Academic Torrents** | Scraper | Research |
-| **TorrentGalaxy** | Scraper | General |
-| **LimeTorrents** | Scraper | General |
-| **SolidTorrents** | REST API | Multi-category |
-| **Bitsearch** | Scraper | Meta Search |
-| **Knaben** | REST API | Database |
-| **BTDigg** | Scraper | DHT Search |
-| **Torrentz2** | Scraper | Meta Search |
-| **GloTorrents** | Scraper | General |
-| **MagnetDL** | Scraper | General |
-| **TorrentProject** | Scraper | Multi-category |
+| Index | How | Best for |
+|-------|-----|----------|
+| **Knaben** | JSON API | Meta-index of 30+ trackers (TPB, 1337x, Nyaa, EZTV, RARBG…) |
+| **The Pirate Bay** | apibay JSON API | Everything |
+| **YTS** | JSON API (mirrors) | HD movies with posters |
+| **Torrents-CSV** | JSON API | Open DHT-scraped database |
+| **Bitsearch** | HTML | DHT search engine |
+| **TheRARBG** | HTML | Movies, TV, games |
+| **LimeTorrents** | HTML | General |
+| **Nyaa** | RSS | Anime, manga, J-music |
+| **EZTV** | JSON API (mirrors) | TV episodes |
+| **1337x** | HTML | General (best effort — often behind Cloudflare) |
+| **Internet Archive** | JSON API | Free & public-domain books, films, music, software |
+| **Torznab** | Your Jackett / Prowlarr | 500+ more indexers, all categories |
 
-All sources are queried **in parallel** on `Dispatchers.IO`, results are **deduplicated** by info hash, and **cached** in Room for 30 minutes.
+- Results **stream in** as each index answers — a slow or blocked site never holds up the rest (per-index timeout, adjustable).
+- Same torrent from several indexes is **merged by info-hash** and shows "found on N sites".
+- **Relevance ranking** (title match + seeders + how many sites have it), plus sort by seeds / size / date / name and filters for category, quality and minimum seeders.
+- **Mirror fallback** — each index has several domains; the last one that worked is remembered.
+- **Secure DNS** (DNS-over-HTTPS) gets around ISP DNS blocking; an optional **HTTP / SOCKS5 proxy** is used for both search and downloads.
+- Results are cached for 20 minutes; pull **refresh** to search again.
+
+#### Adding Jackett / Prowlarr (free, optional)
+
+1. Install [Jackett](https://github.com/Jackett/Jackett) or [Prowlarr](https://github.com/Prowlarr/Prowlarr) on a PC, NAS, or a free-tier cloud VM, and add the indexers you want.
+2. Copy the **Torznab feed URL** and **API key** (Jackett: *Copy Torznab Feed* on an indexer, or use the `all` indexer).
+3. In DD: **Settings → Search indexes → Jackett / Prowlarr** → paste and tap *Add*.
 
 ---
 
-### ⚡ Download Manager
+### ⚡ Download engine
 
-- 🎯 **Real-time Speedometer** — Custom Canvas-drawn gauge with animated needle, gradient arcs, and live speed tracking
-- 📊 **Progress Tracking** — Per-download progress bars, ETA, speeds, seeds/peers count
-- ⏯️ **Controls** — Pause, resume, cancel individual or all downloads
-- 📂 **Auto-save** — Files saved to `Downloads/DD/` and registered in **Android MediaStore** (visible in file manager & gallery)
-- 🔔 **Foreground Service** — Downloads continue in background with notification controls
-- 📱 **Open with any app** — Tap files to open with PDF viewer, video player, etc. via `Intent.ACTION_VIEW`
+- **libtorrent** tuned for speed: up to 500 connections (adjustable), uTP + TCP, UPnP / NAT-PMP port mapping, local peer discovery, DHT with bootstrap nodes, announces to every tracker at once.
+- **~100 fresh public trackers** (from ngosang/trackerslist, refreshed daily) are added to every torrent for more peers.
+- **Keeps running in the background** — foreground service with live ↓/↑ speed in the notification, wake lock, and a one-tap battery-optimization exemption.
+- **Survives restarts** — resume data is saved every 30 s; unfinished downloads continue after the app or phone restarts.
+- **Download in order** — play a video while it downloads.
+- **"Find peers"** button re-announces to all trackers and DHT when a torrent stalls.
+- Open **magnet links** and **.torrent files** from any browser or file manager, or paste one in the *Add* dialog.
+- Speed limits, max simultaneous downloads, Wi-Fi only, seed-after-done.
+- Finished files go to `Download/DD/`, show up in Gallery / Music apps, and open with one tap.
 
 ---
 
@@ -92,10 +102,9 @@ All transitions are animated with **300ms cubic-bezier easing**. Theme follows s
 ### 🔒 Privacy & Security
 
 - 🕶️ **Incognito Mode** — No search history saved
-- 🔐 **App Lock** — Biometric authentication
-- 🌐 **VPN Reminder** — Notification if VPN is not active
+- 🌐 **Secure DNS + proxy** — encrypted DNS, optional HTTP / SOCKS5 proxy for search and peers
 - 🚫 **No Analytics** — Zero tracking, zero telemetry
-- 📡 **Anonymous DHT** — Privacy-respecting peer discovery
+- 📡 **Anonymous mode** — hides client details from peers and trackers
 
 ---
 
@@ -135,7 +144,7 @@ DD/
 │   └── util/              # FileUtils, MagnetUriBuilder
 ├── feature/
 │   ├── search/
-│   │   ├── data/          # 16 data sources + aggregator
+│   │   ├── data/          # SearchProviders (12 indexes) + streaming aggregator
 │   │   └── ui/            # SearchScreen, SearchResultsScreen
 │   ├── download/
 │   │   └── ui/            # DownloadViewModel, ActiveDownloadsScreen
@@ -161,27 +170,26 @@ DD/
 ### Data Flow
 
 ```
-User Search → SearchViewModel → TorrentSearchAggregator
+User Search → SearchViewModel → TorrentSearchAggregator (channelFlow)
                                        ↓
-                            ┌──────────┴──────────┐
-                            │  16 sources (async)  │
-                            └──────────┬──────────┘
+                       ┌───────────────┴───────────────┐
+                       │ 12 SearchProviders in parallel │  ← per-index timeout,
+                       │ (OkHttp + DoH + mirrors)       │    mirror fallback
+                       └───────────────┬───────────────┘
+                                       ↓ (each answer streams in)
+                       Merge by info-hash → rank → UI updates live
                                        ↓
-                              Dedup + Sort by Seeds
+                              Cache in Room (20 min)
                                        ↓
-                              Cache in Room (30 min)
+                 User taps Download → resolve magnet (lazy, if needed)
                                        ↓
-                            SearchResultsScreen (UI)
+            DownloadManager (app-wide singleton) → TorrentEngine (libtorrent)
                                        ↓
-                            User taps → DownloadDetailScreen
-                                       ↓
-                            DownloadViewModel.addDownload()
-                                       ↓
-                         ┌─────────────┴─────────────┐
-                         │  Save to Downloads/DD/    │
-                         │  Register in MediaStore   │
-                         │  Insert into Library DB   │
-                         └───────────────────────────┘
+                 ┌─────────────────────┴─────────────────────┐
+                 │ Foreground service + resume data on disk  │
+                 │ Save to Download/DD/ → media scan         │
+                 │ Library entry + "download complete" alert │
+                 └───────────────────────────────────────────┘
 ```
 
 ---

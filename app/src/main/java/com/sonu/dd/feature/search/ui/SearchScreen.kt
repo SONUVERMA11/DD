@@ -188,8 +188,18 @@ fun SearchScreen(
                     emoji = cat.emoji,
                     label = cat.displayName,
                     onClick = {
-                        viewModel.updateQuery(cat.displayName.lowercase())
-                        onSearch(cat.displayName.lowercase())
+                        // A bare category word ("movies") matches few torrent names; use a term that does.
+                        val q = when (cat) {
+                            TorrentCategory.MOVIES -> "1080p"
+                            TorrentCategory.MUSIC -> "FLAC"
+                            TorrentCategory.BOOKS -> "epub"
+                            TorrentCategory.SOFTWARE -> "x64"
+                            TorrentCategory.GAMES -> "repack"
+                            TorrentCategory.DOCUMENTS -> "pdf"
+                            else -> cat.displayName.lowercase()
+                        }
+                        viewModel.updateQuery(q)
+                        onSearch(q)
                     }
                 )
             }
@@ -292,8 +302,8 @@ fun SearchScreen(
             }
 
             val trendingItems = listOf(
-                "Latest Movies 2024", "Top Anime", "FLAC Albums",
-                "Programming Books", "Linux Distros", "Open Source Games"
+                "2160p HDR", "1080p WEB-DL", "FLAC",
+                "epub", "ubuntu", "Blender open movie"
             )
 
             items(trendingItems) { item ->
