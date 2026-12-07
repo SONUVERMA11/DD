@@ -15,3 +15,9 @@ local.properties
 /app/build
 /app/release
 /app/schemas
+
+# Signing keys - never commit
+*.p12
+*.pfx
+keystore.properties
+signing/

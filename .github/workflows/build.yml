@@ -42,12 +42,39 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      # Decodes the keystore secret to a temp file and finds its key alias.
+      # Without the secret (forks, PRs from forks) the release APK is left unsigned.
+      - name: Prepare release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PW" ]; then
+            echo "::warning::SIGNING_KEYSTORE_BASE64 / SIGNING_STORE_PASSWORD secrets not set - release APK will be unsigned"
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/release.p12"
+          echo "$KEYSTORE_B64" | base64 -d > "$KS"
+          ALIAS=$(keytool -list -keystore "$KS" -storetype pkcs12 -storepass "$STORE_PW" | grep 'PrivateKeyEntry' | head -n1 | cut -d, -f1)
+          if [ -z "$ALIAS" ]; then echo "::error::No private key found in the signing keystore (wrong password?)"; exit 1; fi
+          echo "SIGNING_STORE_FILE=$KS" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "Signing key ready"
+
       - name: Build Release APK
         run: ./gradlew assembleRelease --stacktrace
         env:
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+
+      - name: Verify release signature
+        if: env.SIGNING_STORE_FILE != ''
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/*.apk | grep -E 'Verified using|SHA-256 digest'
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
