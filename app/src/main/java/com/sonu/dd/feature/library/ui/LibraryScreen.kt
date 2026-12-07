@@ -96,7 +96,8 @@ fun LibraryScreen(
     Column(modifier.fillMaxSize().background(colors.background)) {
         LargeTitle(
             "Library",
-            subtitle = if (allItems.isEmpty()) "Finished downloads land here" else "${allItems.size} files · ${FileUtils.formatSize(used)}",
+            subtitle = if (allItems.isEmpty()) "Finished downloads land here"
+            else "${allItems.size} ${if (allItems.size == 1) "file" else "files"} · ${FileUtils.formatSize(used)}",
         ) {
             SoftIconButton(
                 if (viewMode == 0) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
