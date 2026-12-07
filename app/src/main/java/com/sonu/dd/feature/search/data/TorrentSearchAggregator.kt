@@ -198,8 +198,14 @@ class TorrentSearchAggregator @Inject constructor(
                 val hits = terms.count { name.contains(it) }
                 val relevance = hits.toDouble() / terms.size
                 val phraseBonus = if (name.contains(" ${terms.joinToString(" ")} ")) 0.5 else 0.0
+                // LimeTorrents publishes inflated seed counts (and many fake uploads, e.g. a 25 MB
+                // "DVD ISO" with 1,400 seeds). Unless another index confirms the torrent, don't let
+                // its seed count push it to the top. The card still shows the reported number.
+                val trustedSeeds = if (r.source == TorrentSource.LIME_TORRENTS && r.foundOn.size <= 1) {
+                    minOf(r.seeds, 10)
+                } else r.seeds
                 val score = (relevance * relevance + phraseBonus) * 10 +
-                    ln(r.seeds + 1.0) * 1.2 +
+                    ln(trustedSeeds + 1.0) * 1.2 +
                     (r.foundOn.size - 1).coerceAtMost(4) * 0.4
                 r to score
             }
