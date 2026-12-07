@@ -70,8 +70,11 @@ alive || { echo "::error::App died on Library"; FAIL=1; }
 echo "== Settings tab"
 if tap_text 06-downloads-60s Settings; then
   sleep 3; shot 08-settings; uitext 08-settings
-  adb shell input swipe 540 1600 540 500 400; sleep 2; shot 09-settings-scrolled
-  adb shell input swipe 540 1600 540 500 400; sleep 2; shot 10-settings-scrolled-2
+  # Swipe relative to the real screen size (the emulator may be small).
+  read -r W H <<<"$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -n1 | tr x ' ')"
+  W=${W:-1080}; H=${H:-1920}
+  adb shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 3 / 10)) 400; sleep 2; shot 09-settings-scrolled
+  adb shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 3 / 10)) 400; sleep 2; shot 10-settings-scrolled-2
 else
   echo "::warning::Settings tab not found"
 fi

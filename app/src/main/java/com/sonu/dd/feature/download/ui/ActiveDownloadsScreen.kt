@@ -307,12 +307,6 @@ private fun DownloadCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pill(download.status.displayName, statusColor)
                         if (download.sequential && !download.status.isFinished) Pill("In order", colors.textSecondary)
-                        if (download.status == DownloadStatus.DOWNLOADING) {
-                            Text(
-                                "${FileUtils.formatSpeed(download.downloadSpeed)} · ${FileUtils.formatEta(download.eta)} left",
-                                style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -325,18 +319,25 @@ private fun DownloadCard(
             }
 
             Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (download.status.isFinished) FileUtils.formatSize(download.totalSize)
                     else "${FileUtils.formatSize(download.downloadedSize)} of ${if (download.totalSize > 0) FileUtils.formatSize(download.totalSize) else "?"}",
                     style = MaterialTheme.typography.labelSmall, color = colors.textTertiary,
                 )
-                if (!download.status.isFinished && (download.status.isActive || download.peers > 0)) {
+                if (download.status == DownloadStatus.DOWNLOADING) {
                     Text(
-                        "${download.seeds} seeds · ${download.peers} peers" + if (download.uploadSpeed > 0) " · ↑ ${FileUtils.formatSpeed(download.uploadSpeed)}" else "",
-                        style = MaterialTheme.typography.labelSmall, color = colors.textTertiary,
+                        "${FileUtils.formatSpeed(download.downloadSpeed)} · ${FileUtils.formatEta(download.eta)} left",
+                        style = MaterialTheme.typography.labelMedium, color = colors.accent, fontWeight = FontWeight.SemiBold,
                     )
                 }
+            }
+            if (!download.status.isFinished && (download.status.isActive || download.peers > 0)) {
+                Text(
+                    "${download.seeds} seeds · ${download.peers} peers · ${download.connections} connections" +
+                        if (download.uploadSpeed > 0) " · ↑ ${FileUtils.formatSpeed(download.uploadSpeed)}" else "",
+                    style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, modifier = Modifier.padding(top = 3.dp),
+                )
             }
             download.error?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error, modifier = Modifier.padding(top = 6.dp))

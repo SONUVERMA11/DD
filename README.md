@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/SONUVERMA11/DD/releases/latest"><img src="https://img.shields.io/github/v/release/SONUVERMA11/DD?style=for-the-badge&color=00E5FF&labelColor=0A0E1A&logo=android&logoColor=white" alt="Latest Release" /></a>
-  <a href="https://github.com/SONUVERMA11/DD/actions"><img src="https://img.shields.io/github/actions/workflow/status/SONUVERMA11/DD/android.yml?style=for-the-badge&color=4CAF50&labelColor=0A0E1A&logo=githubactions&logoColor=white&label=Build" alt="Build Status" /></a>
+  <a href="https://github.com/SONUVERMA11/DD/actions"><img src="https://img.shields.io/github/actions/workflow/status/SONUVERMA11/DD/build.yml?style=for-the-badge&color=4CAF50&labelColor=0A0E1A&logo=githubactions&logoColor=white&label=Build" alt="Build Status" /></a>
   <a href="https://github.com/SONUVERMA11/DD"><img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&labelColor=0A0E1A&logo=kotlin&logoColor=7F52FF" alt="Kotlin" /></a>
   <a href="https://sonuverma11.github.io/DD/"><img src="https://img.shields.io/badge/Website-Live-00E5FF?style=for-the-badge&labelColor=0A0E1A&logo=googlechrome&logoColor=00E5FF" alt="Website" /></a>
 </p>
@@ -85,17 +85,19 @@
 
 ---
 
-### 🎨 5 Stunning Themes
+### 🎨 iOS-style design, 5 themes
+
+Large titles, inset grouped settings with coloured icon tiles, a segmented control, pills, progress rings, a frosted floating tab bar and press-scale haptic feedback on every tap. Every error is a sentence you can act on, never "null".
 
 | Theme | Background | Accent |
 |-------|-----------|--------|
-| 🌙 **Midnight Dark** | `#0A0E1A` | `#00E5FF` (Cyan) |
-| ⚫ **Contrast Dark** | `#000000` | `#BB86FC` (Purple) |
-| ☁️ **Soft Light** | `#F5F5F7` | `#007AFF` (Blue) |
-| 🍂 **Warm Sepia** | `#1C1410` | `#D4A574` (Gold) |
-| 🌲 **Forest Green** | `#0A1A0F` | `#4CAF50` (Green) |
+| 🌙 **Midnight** | `#0B0D14` | `#0A84FF` (Blue) · `#BF5AF2` (Purple) |
+| ⚫ **Pure Black** | `#000000` | White |
+| ☁️ **Light** | `#F2F2F7` | `#007AFF` (Blue) |
+| 🍂 **Sepia** | warm dark | Gold |
+| 🌲 **Forest** | deep green | Green |
 
-All transitions are animated with **300ms cubic-bezier easing**. Theme follows system dark mode or can be set manually.
+Theme follows system dark mode or can be set manually; status-bar icons flip with it.
 
 ---
 
@@ -111,8 +113,8 @@ All transitions are animated with **300ms cubic-bezier easing**. Theme follows s
 ### 📚 Library
 
 - Auto-categorizes downloads: **Videos**, **Music**, **Books**, **Images**, **Archives**
-- Grid and List view modes
-- Storage usage indicator
+- Grid and List view modes; hold a file to remove it from the list
+- Real device storage bar: what DD holds vs. other apps vs. free space
 - Search history with clear option
 - One-tap open with the correct system app
 
