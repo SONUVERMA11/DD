@@ -419,8 +419,12 @@ class TorrentEngine @Inject constructor(
                         Log.e(TAG, "Add failed: ${a.error().message}")
                         return
                     }
-                    val h = a.handle()
-                    val id = h.infoHash().toHex().lowercase()
+                    // An alert's handle points into the alert's own memory, which libtorrent frees
+                    // after this callback; keeping it caused a native crash (SIGSEGV in is_valid).
+                    // Store the session's own copy instead.
+                    val hash = a.handle().infoHash()
+                    val id = hash.toHex().lowercase()
+                    val h = sessionManager.find(hash) ?: return
                     handles[id] = h
                     sequentialWanted[id]?.let { seq ->
                         if (seq) h.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)

@@ -115,6 +115,19 @@ fun SearchResultsScreen(
 
     LaunchedEffect(query) { viewModel.search(query) }
 
+    // Results stream in and get re-ranked. A keyed LazyColumn stays anchored to the item that was
+    // first on screen, so better results arriving later would land above the viewport, out of
+    // sight. Keep the list pinned to the top until the user drags it themselves.
+    var userScrolled by remember(state.searchedQuery) { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect {
+            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) userScrolled = true
+        }
+    }
+    LaunchedEffect(state.results.firstOrNull()?.dedupKey) {
+        if (!userScrolled && state.results.isNotEmpty()) listState.scrollToItem(0)
+    }
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
