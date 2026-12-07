@@ -201,9 +201,13 @@ class TorrentSearchAggregator @Inject constructor(
                 // LimeTorrents publishes inflated seed counts (and many fake uploads, e.g. a 25 MB
                 // "DVD ISO" with 1,400 seeds). Unless another index confirms the torrent, don't let
                 // its seed count push it to the top. The card still shows the reported number.
-                val trustedSeeds = if (r.source == TorrentSource.LIME_TORRENTS && r.foundOn.size <= 1) {
-                    minOf(r.seeds, 10)
-                } else r.seeds
+                // Internet Archive items carry a placeholder seed count (archive.org web-seeds them),
+                // so rank them like a moderately seeded torrent rather than above everything.
+                val trustedSeeds = when {
+                    r.source == TorrentSource.LIME_TORRENTS && r.foundOn.size <= 1 -> minOf(r.seeds, 10)
+                    r.source == TorrentSource.INTERNET_ARCHIVE -> 30
+                    else -> r.seeds
+                }
                 val score = (relevance * relevance + phraseBonus) * 10 +
                     ln(trustedSeeds + 1.0) * 1.2 +
                     (r.foundOn.size - 1).coerceAtMost(4) * 0.4
